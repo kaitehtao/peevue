@@ -37,5 +37,12 @@ jobs:
             echo "Skipped superseded commit." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          ./node_modules/.bin/wrangler deploy --config dist/server/wrangler.json
-          echo "Deployed $GITHUB_SHA to the peevue Worker." >> "$GITHUB_STEP_SUMMARY"
+          # Release code only. Existing domains and routes are managed separately.
+          wrangler=./node_modules/.bin/wrangler
+          config=dist/server/wrangler.json
+          output=$(mktemp)
+          WRANGLER_OUTPUT_FILE_PATH="$output" "$wrangler" versions upload --config "$config" --message "$GITHUB_SHA"
+          version=$(jq -er 'select(.type == "version-upload" and .worker_name == "peevue") | .version_id' "$output")
+          [[ "$version" =~ ^[0-9a-f-]{36}$ ]]
+          "$wrangler" versions deploy "$version@100%" --config "$config" --yes --message "$GITHUB_SHA"
+          echo "Deployed $GITHUB_SHA as peevue version $version." >> "$GITHUB_STEP_SUMMARY"
