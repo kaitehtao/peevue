@@ -85,7 +85,7 @@ npm run build
 npx wrangler deploy --config dist/server/wrangler.json
 ```
 
-GitHub Actions runs the same type, database-permission, validation, photo-metadata and build checks. Production deployment is manual unless Workers Builds is separately configured.
+GitHub Actions runs the same type, database-permission, validation, photo-metadata and build checks. See the [handoff guide](handoff.md) for automatic deployment from main and activation requirements.
 
 After provisioning, verify using disposable test records: guest review with photo; registered-user review; pending invisibility in public endpoints and image URLs; owner-only history; denied non-admin moderation; approve/reject with photos; wrong-origin writes; invalid coordinates; password reset; public email confirmation delivery. Remove test records before accepting genuine submissions. Never publish invented test reviews to the public site.
 

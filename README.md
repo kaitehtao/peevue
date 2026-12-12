@@ -1,5 +1,7 @@
 # PEEVUE
 
+[Continue work across computers and deploy](docs/handoff.md)
+
 Bathroom discovery and community cleanliness reviews, starting with Las Vegas.
 
 The public site runs on Cloudflare Workers with React/Vinext. Supabase provides accounts, PostgreSQL, and private photo storage. This repository is separate from the old private ChatGPT Sites prototype.
@@ -33,4 +35,4 @@ Tests run isolated PostgreSQL using PGlite; they never modify a hosted database.
 
 Repository: `kaitehtao/peevue`. Worker: `peevue`. Domain registration stays at GoDaddy; Cloudflare serves `peevue.com` and `www.peevue.com`. Preserve the custom-domain routes in `wrangler.jsonc`.
 
-GitHub Actions validates pushes and pull requests. Cloudflare deployment is manual unless Workers Builds is configured separately. Keep Supabase server secrets in Cloudflare secret bindings, never source control. Existing D1 data remains untouched and is no longer used by the community API. R2 activation is not required because new photos use Supabase Storage.
+GitHub Actions validates pushes and pull requests. Deployment from main requires the Cloudflare Actions secret described in the handoff guide. Keep Supabase server secrets in Cloudflare secret bindings, never source control. Existing D1 data remains untouched and is no longer used by the community API. R2 activation is not required because new photos use Supabase Storage.

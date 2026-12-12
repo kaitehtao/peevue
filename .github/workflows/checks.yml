@@ -3,10 +3,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
+    concurrency:
+      group: peevue-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,3 +22,20 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Deploy current main to Cloudflare
+        if: github.repository == 'kaitehtao/peevue' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::Validation only. Cloudflare deployment token is missing."
+            echo "No deployment. Configure CLOUDFLARE_API_TOKEN." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          latest=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "Skipped superseded commit." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          ./node_modules/.bin/wrangler deploy --config dist/server/wrangler.json
+          echo "Deployed $GITHUB_SHA to the peevue Worker." >> "$GITHUB_STEP_SUMMARY"
