@@ -40,9 +40,16 @@ jobs:
           # Release code only. Existing domains and routes are managed separately.
           wrangler=./node_modules/.bin/wrangler
           config=dist/server/wrangler.json
-          output=$(mktemp)
-          WRANGLER_OUTPUT_FILE_PATH="$output" "$wrangler" versions upload --config "$config" --message "$GITHUB_SHA"
-          version=$(jq -er 'select(.type == "version-upload" and .worker_name == "peevue") | .version_id' "$output")
+          # Wrangler 4.92 prints the uploaded ID before looking up the optional
+          # preview hostname. The Worker-only token cannot read account subdomains.
+          log=$(mktemp)
+          if ! NO_COLOR=1 "$wrangler" versions upload --name peevue --config "$config" --message "$GITHUB_SHA" >"$log" 2>&1; then
+            cat "$log"
+            grep -Fq '/workers/subdomain) failed.' "$log" || exit 1
+            grep -Fq 'Authentication error [code: 10000]' "$log" || exit 1
+            echo "::notice::Skipping account-wide preview URL lookup after upload."
+          fi
+          version=$(sed -n 's/^Worker Version ID: //p' "$log")
           [[ "$version" =~ ^[0-9a-f-]{36}$ ]]
           "$wrangler" versions deploy "$version@100%" --config "$config" --yes --message "$GITHUB_SHA"
           echo "Deployed $GITHUB_SHA as peevue version $version." >> "$GITHUB_STEP_SUMMARY"
