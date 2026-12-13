@@ -24,4 +24,10 @@ Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md)
 
 Six iOS unit tests, a simulator UI test, three offline contract cases and an in-memory photo submission and moderation test passed. Website typecheck, 31 tests and build passed. Distribution signing and export succeeded locally. No live test review was posted.
 
-App Store Connect now has PEEVUE 1.0 (2) under com.peevue.ios. The upload succeeded. An empty internal group and an invitation-only external group exist. The requested testers are in the private group with no build assigned. Finish the encryption disclosure and review contact fields, verify beta notes, then assign the build and request external beta review. No public release was submitted. Verify camera and location on hardware and check both sign-in providers against the correct backend. See the draft listing and privacy checklist under ios/Store. Keep tester details and signed artifacts outside Git.
+App Store Connect now has PEEVUE 1.0 (2) under com.peevue.ios. The upload succeeded. An empty internal group and an invitation-only external group exist. The requested testers are in the private group with no build assigned. Build 2 shows Ready to Submit in TestFlight. External testing is separate from App Store review. Verify the beta contact and notes, then assign the build and request external beta review. Verify camera and location on hardware and check both sign-in providers against the correct backend. See the draft listing and privacy checklist under ios/Store. Keep tester details and signed artifacts outside Git.
+
+## App Store review draft
+
+Version 1.0 has build 2 attached, manual release selected and the review contact saved privately in App Store Connect. Listing text, Travel category, rights, privacy URL, free price and availability in 175 regions were configured. No public submission or release has occurred.
+
+Apple validation flagged the medium Dynamic Island iPhone screenshot, age ratings, App Privacy answers and two mainland China compliance declarations. Recheck the current record before submitting. The local 6.3-inch capture set uses 1206 × 2622 opaque PNGs. Confirm the sign-in and account deletion path against Apple’s guidelines before review. Keep contact details and screenshots out of Git.
