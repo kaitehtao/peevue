@@ -60,7 +60,7 @@ export function sameOrigin(request: Request) {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     throw new ApiError(403, "Please submit from this website.");
 }
-export async function user(request: Request, required = false) {
+export async function user(request: Request, required = false, deleting = false) {
   const header = request.headers.get("authorization");
   if (!header) {
     if (required) throw new ApiError(401, "Sign in to continue.");
@@ -71,6 +71,8 @@ export async function user(request: Request, required = false) {
   const { data, error } = await service().auth.getUser(header.slice(7));
   if (error || !data.user)
     throw new ApiError(401, "Your session has expired. Please sign in again.");
+  if (data.user.app_metadata?.peevue_deleting && !deleting && request.method !== "GET")
+    throw new ApiError(409, "Account deletion is underway. Retry deletion in Account to finish.");
   return data.user;
 }
 export async function administratorAccess(who: User) {

@@ -24,11 +24,11 @@ Near me uses your position on this iPhone to sort places. It does not add your c
 
 The app opens the camera only at your request. The photo picker gives PEEVUE access to the images you choose. Images are resized and converted to JPEG. Drafts remain in memory until you submit, dismiss or close the app. Do not include people, faces, identifying details or private material in photos. Approved reviews and selected photos are public. Unapproved content is retained for moderation as described in the main policy.
 
-Favorites and hidden items apply to this iPhone. Blocking a public profile filters its reviews and photos in this app. Email reports are sent only when you send the message in your email app. They include your sender address, the review ID, the selected reason and any text you add. Contact the support address in Account to ask about access, correction or removal.
+Favorites and hidden items apply to this iPhone. Blocking a public profile filters its reviews and photos in this app. Email reports are sent only when you send the message in your email app. They include your sender address, the review ID, the selected reason and any text you add. Open Account → Delete account on either platform to permanently remove the shared account and its linked content. Guest reviews remain separate.
 
 ## Public release checks
 
 - Publish a reviewed privacy policy covering the mobile app and a working support link.
-- Implement in-app account deletion with verified account ownership and provider revocation. The current email request is an interim support route.
+- Verify the shared deletion flow with an isolated account. Build 3 supports in-app deletion and email sign-in. Add provider revocation before enabling Sign in with Apple.
 - Verify the reporting inbox, response coverage, blocking semantics, safety rules and timely moderation. Complete the user-generated content and age-rating questions with the account holder.
 - Review Apple’s [privacy definitions](https://developer.apple.com/app-store/app-privacy-details/), [account deletion guidance](https://developer.apple.com/support/offering-account-deletion-in-your-app/) and [review guidelines](https://developer.apple.com/app-store/review/guidelines/).

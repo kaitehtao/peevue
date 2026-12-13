@@ -216,7 +216,14 @@ struct ContentView: View {
     .task { await refresh() }
     .onChange(of: phase) { _, next in if next == .active && !composing { Task { await refresh() } }
     }
-    .sheet(isPresented: $settings) { MemberSettings() }
+    .sheet(isPresented: $settings) {
+      MemberSettings {
+        selected = nil
+        feed = nil
+        favorites = false
+        Task { await refresh() }
+      }
+    }
     .sheet(isPresented: $composing) {
       Compose(venues: venues, initial: startVenue, cameraFirst: cameraFirst) { receipt = true }
         .tint(.pine).preferredColorScheme(.light)

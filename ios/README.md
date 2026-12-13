@@ -18,6 +18,12 @@ After npm ci, run `bash ios/ContractTests/run.sh` from the repository root on a 
 
 A GitHub push does not distribute iOS builds. Archive the PEEVUE scheme for a generic iOS device, then use an App Store Connect export for signing validation. Keep exports under ignored outputs/ios. Check the distribution signature and provisioning profile before any upload.
 
-Build 2 stores favorites, hidden reviews and member blocks locally. Reporting opens an email draft that the tester must send. Apple sign-in requires the backend to accept com.peevue.ios. Google sign-in uses PKCE and requires com.peevue.ios://auth/callback on the allowed redirect list. Verify both on hardware before advertising sign-in.
+Build 3 stores favorites, hidden reviews and member blocks locally. Reporting opens an email draft that the tester must send. Existing website members can sign in with email and password. Google appears on iPhone only if both Apple and Google are enabled. Apple sign-in requires the backend to accept com.peevue.ios. Google sign-in uses PKCE and requires com.peevue.ios://auth/callback on the allowed redirect list. Verify both on hardware before advertising sign-in.
 
 The contract suite also tests upload, retry, approval and rejection against an isolated in-memory database and object store. Before public release, test camera, location and photo permissions on an actual iPhone, verify moderation and account deletion, and review the drafts in Store.
+
+## Shared account deletion
+
+Sign in within the last 15 minutes and use Account → Delete account. Both clients post an explicit confirmation and matching account ID to /api/me/delete. The Worker checks origin and the verified Supabase session. It marks the account for deletion to block new member writes, removes current and historical photos, owned reviews, related messages and reports, then deletes the Auth user. Profile, follow and block records cascade. Shared venue listings and unlinked guest reviews remain.
+
+The storage and database operations are not a single transaction. On interruption, retry from the same account. Never test deletion on a real user. Run npm test to exercise the isolated database, cross-account protections and retry behavior. Keep Apple sign-in disabled until provider token revocation is implemented and tested.

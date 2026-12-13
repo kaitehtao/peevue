@@ -38,6 +38,11 @@ enum Support {
 }
 
 struct MemberSettings: View {
+  var onDeleted: () -> Void
+  @State private var confirming = false
+  @State private var deleted = false
+  @State private var email = ""
+  @State private var password = ""
   @EnvironmentObject var account: Account
   @EnvironmentObject var personal: Personal
   @Environment(\.dismiss) private var dismiss
@@ -48,13 +53,45 @@ struct MemberSettings: View {
           if let session = account.session {
             Label(session.user.email ?? "Signed in", systemImage: "person.crop.circle.fill")
             Button("Sign out") { account.signOut() }
-            Link(
-              "Request account deletion by email",
-              destination: Support.mail(
-                "Delete my PEEVUE account",
-                body: "Please confirm my identity and delete my PEEVUE account and associated data."
-              ))
+            Button("Delete account", role: .destructive) { confirming = true }
+              .confirmationDialog(
+                "Permanently delete your PEEVUE account?", isPresented: $confirming,
+                titleVisibility: .visible
+              ) {
+                Button("Delete my account permanently", role: .destructive) {
+                  Task {
+                    if await account.deleteAccount(id: session.user.id) {
+                      personal.saved = []
+                      personal.hidden = []
+                      personal.blocked = [:]
+                      email = ""
+                      password = ""
+                      deleted = true
+                      onDeleted()
+                    }
+                  }
+                }
+                Button("Cancel", role: .cancel) {}
+              } message: {
+                Text(
+                  "This removes your shared account from the app and peevue.com, including your profile, linked reviews, photos and conversations. Saved places and filters on this iPhone will be cleared. Guest submissions remain. This cannot be undone."
+                )
+              }
           } else {
+            if deleted { Text("Your PEEVUE account has been deleted.") }
+            if account.emailEnabled {
+              TextField("Email", text: $email).keyboardType(.emailAddress).textContentType(
+                .username
+              ).textInputAutocapitalization(.never).autocorrectionDisabled()
+              SecureField("Password", text: $password).textContentType(.password)
+              Button("Sign in with email") {
+                Task {
+                  await account.passwordLogin(email, password: password)
+                  password = ""
+                  deleted = false
+                }
+              }.disabled(email.isEmpty || password.isEmpty)
+            }
             if account.appleEnabled {
               SignInWithAppleButton(
                 .signIn, onRequest: account.prepare,
@@ -66,7 +103,7 @@ struct MemberSettings: View {
               Button("Continue with Google") { account.google() }.frame(maxWidth: .infinity)
                 .buttonStyle(.bordered).controlSize(.large).disabled(account.busy)
             }
-            if !account.appleEnabled && !account.googleEnabled {
+            if !account.appleEnabled && !account.googleEnabled && !account.emailEnabled {
               Button("Refresh sign-in options") { Task { await account.configure() } }
             }
           }
@@ -106,7 +143,8 @@ struct MemberSettings: View {
             "Saved places and hidden reviews stay on this iPhone. Near me uses your position on this device. Submitted venue addresses and approved reviews are public."
           ).font(.footnote)
         }
-      }.navigationTitle("Account").toolbar { Button("Done") { dismiss() } }
+      }.disabled(account.busy).interactiveDismissDisabled(account.busy).navigationTitle("Account")
+        .toolbar { Button("Done") { dismiss() }.disabled(account.busy) }
         .task {
           account.error = nil
           await account.configure()

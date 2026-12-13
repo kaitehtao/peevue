@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
+import { DeleteAccount } from "@/components/community/delete-account";
 import { AdminReports } from "@/components/social/admin-reports";
 import { ProfileEditor } from "@/components/social/profile-editor";
 import { ReviewEditor, type EditableReview } from "@/components/community/review-editor";
@@ -225,6 +226,15 @@ export default function Account() {
                 <a className="inline-link" href="/account?mode=reset" onClick={e => {e.preventDefault(); setMode("reset"); setMessage(""); setError("");}}>Request a password reset</a>
               </section>
               <ProfileEditor/>
+              <DeleteAccount key={user.id} id={user.id} onDeleted={()=>{
+                setUser(null);
+                setReviews([]);
+                setIsAdmin(false);
+                setError("");
+                setMode("signin");
+                setMessage("Your PEEVUE account has been permanently deleted.");
+                window.scrollTo(0,0);
+              }}/>
               {isAdmin&&<AdminReports/>}
               <h2>My reviews</h2>
               <p>Track your submissions and moderation decisions here.</p>

@@ -5,6 +5,17 @@ import UIKit
 
 @MainActor
 struct PEEVUETests {
+  @Test func deletionBoundToConfirmedAccount() throws {
+    let id = UUID().uuidString
+    let req = try Account.deletionRequest(id: id, token: "fixture")
+    #expect(req.url?.absoluteString == "https://peevue.com/api/me/delete")
+    #expect(req.httpMethod == "POST")
+    #expect(!req.httpShouldHandleCookies)
+    #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
+    #expect(req.value(forHTTPHeaderField: "Origin") == "https://peevue.com")
+    let payload = try JSONDecoder().decode([String: String].self, from: #require(req.httpBody))
+    #expect(payload == ["account": id, "confirmation": "DELETE"])
+  }
   private func sample() -> Draft {
     var d = Draft()
     d.venueID = UUID().uuidString

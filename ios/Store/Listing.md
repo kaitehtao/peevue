@@ -49,4 +49,4 @@ Try PEEVUE’s iPhone camera, nearby restroom search and saved places. This beta
 
 Browsing, saving places and writing a guest review require no account. Tap Review to select a property or propose a new one. The camera requires physical hardware. Library is available without camera access. Reviews remain pending until a moderator approves them. A venue’s Review options menu includes reporting and hiding. Public member posts also offer local blocking. Account contains the restore controls, privacy policy and support contact.
 
-Do not submit these notes until the final login, moderation and account deletion paths have been verified.
+Build 3 supports optional email and password sign-in for existing website members. Account → Delete account requires a recent sign-in and explicit confirmation. The account is shared with peevue.com. Do not use a real account to test permanent deletion.

@@ -49,6 +49,7 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
   }
   @Published private(set) var session: Session?
   @Published private(set) var appleEnabled = false
+  @Published private(set) var emailEnabled = false
   @Published private(set) var googleEnabled = false
   @Published var error: String?
   @Published private(set) var busy = false
@@ -86,7 +87,8 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
       let (bytes, _) = try await URLSession.shared.data(for: req)
       let flags = try JSONDecoder().decode(Settings.self, from: bytes).external
       appleEnabled = flags["apple"] == true
-      googleEnabled = flags["google"] == true
+      emailEnabled = flags["email"] == true
+      googleEnabled = appleEnabled && flags["google"] == true
     } catch { self.error = "Couldn’t check sign-in options. Please retry." }
   }
   private func exchange(_ grant: String, _ payload: [String: String]) async throws {
@@ -124,6 +126,59 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
     }
     return bearer
   }
+  func passwordLogin(_ email: String, password: String) async {
+    guard !busy else { return }
+    busy = true
+    error = nil
+    defer { busy = false }
+    do {
+      try await exchange(
+        "password",
+        ["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password])
+    } catch { self.error = "Couldn’t sign in. Check your PEEVUE email and password." }
+  }
+
+  static func deletionRequest(id: String, token: String) throws -> URLRequest {
+    var req = URLRequest(url: API.site.appending(path: "api/me/delete"), timeoutInterval: 60)
+    req.httpMethod = "POST"
+    req.httpShouldHandleCookies = false
+    req.setValue(API.site.absoluteString, forHTTPHeaderField: "Origin")
+    req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    req.httpBody = try JSONEncoder().encode(["account": id, "confirmation": "DELETE"])
+    return req
+  }
+
+  func deleteAccount(id: String) async -> Bool {
+    guard !busy, session?.user.id == id else { return false }
+    busy = true
+    defer { busy = false }
+    error = nil
+    do {
+      guard let token = try await token(), session?.user.id == id else {
+        throw API.Failure("Sign in again before deleting your account.")
+      }
+      let (data, response) = try await URLSession.shared.data(
+        for: Self.deletionRequest(id: id, token: token))
+      struct Result: Decodable {
+        let deleted: Bool?
+        let error: String?
+      }
+      let result = try JSONDecoder().decode(Result.self, from: data)
+      guard (response as? HTTPURLResponse)?.statusCode == 200, result.deleted == true else {
+        throw API.Failure(result.error ?? "Deletion could not be confirmed. Retry to finish.")
+      }
+      SecItemDelete(item as CFDictionary)
+      session = nil
+      return true
+    } catch {
+      self.error =
+        (error as? API.Failure)?.errorDescription
+        ?? "Couldn’t confirm deletion. Check your connection and retry."
+      return false
+    }
+  }
+
   func signOut() {
     let current = session
     SecItemDelete(item as CFDictionary)

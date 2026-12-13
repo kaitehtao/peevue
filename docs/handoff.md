@@ -20,7 +20,7 @@ After activation, a push to main runs validation and deploys the built Worker if
 
 ## Native iPhone work
 
-Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 build 2 uses the website API. The mobile branch does not deploy the site.
+Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 build 3 uses the website API. Use main for releases. Publishing only the feature branch does not deploy the website.
 
 Six iOS unit tests, a simulator UI test, three offline contract cases and an in-memory photo submission and moderation test passed. Website typecheck, 31 tests and build passed. Distribution signing and export succeeded locally. No live test review was posted.
 
@@ -30,4 +30,8 @@ App Store Connect now has PEEVUE 1.0 (2) under com.peevue.ios. The upload succee
 
 Version 1.0 has build 2 attached, manual release selected and the review contact saved privately in App Store Connect. Listing text, Travel category, rights, privacy URL and free pricing were configured. Availability is United States only, with automatic expansion to future storefronts disabled. Apple showed the other 174 storefronts processing removal. No public submission or release has occurred.
 
-After the US-only change, Apple validation flagged the medium Dynamic Island iPhone screenshot, age ratings and App Privacy answers. The local 6.3-inch capture set uses 1206 × 2622 opaque PNGs. Build 2 offers deletion by email only. If sign-in creates an account, provide an in-app deletion flow or a direct link to a dedicated deletion page before review. Keep contact details and screenshots out of Git.
+After the US-only change, Apple validation flagged the medium Dynamic Island iPhone screenshot, age ratings and App Privacy answers. The local 6.3-inch capture set uses 1206 × 2622 opaque PNGs. Replace build 2 with build 3 for review. Build 3 and the website implement shared account deletion. See ios/README.md for retry behavior and provider limitations. Keep contact details and screenshots out of Git.
+
+## December 13 release
+
+The website changes use the existing Supabase schema and service binding. No live user deletion is required for verification. The isolated tests exercise recent login, origin, identity, confirmation, cleanup retries and preservation of unrelated accounts. Check both production privacy pages and confirm unauthenticated deletion is rejected. Keep distribution US only and manual. Finish the calculated rating, privacy publication, medium screenshots and build selection in App Store Connect before submitting.
