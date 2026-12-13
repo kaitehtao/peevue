@@ -331,7 +331,8 @@ struct VenueDetail: View {
         }
         if enabled {
           Button(action: compose) {
-            Label("Review this place", systemImage: "camera.fill").frame(maxWidth: .infinity)
+            Label("Review this place", systemImage: "camera.fill")
+              .foregroundStyle(.white).frame(maxWidth: .infinity)
           }.buttonStyle(.borderedProminent).controlSize(.large)
         }
         ForEach(reviews.filter { personal.visible($0) }) { review in

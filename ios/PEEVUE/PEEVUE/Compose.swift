@@ -97,7 +97,7 @@ struct Compose: View {
             HStack {
               Spacer()
               if sending { ProgressView() }
-              Text(sending ? "Submitting…" : "Submit for review").bold()
+              Text(sending ? "Submitting…" : "Submit for review").bold().foregroundStyle(.white)
               Spacer()
             }
           }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!draft.ready || busy)

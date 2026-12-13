@@ -1,6 +1,6 @@
 # PEEVUE iPhone privacy disclosure worksheet
 
-Draft for Lifetopia Corp review. No App Store Connect declarations have been submitted. Check the deployed service and all providers before finalizing answers.
+App Privacy publication is pending in App Store Connect. Match disclosures to the actual build and deployed services.
 
 ## App Privacy answers to review
 
@@ -11,12 +11,12 @@ Draft for Lifetopia Corp review. No App Store Connect declarations have been sub
 | Photos | Up to five optional images, redrawn as JPEG and sanitized by the server before private storage | Photos or videos, linked, app functionality |
 | Review text, venue and rating | Publication after moderation and administration of pending posts | Other user content, linked, app functionality |
 | Reports and support | Email sent by the user with the review ID, reason and optional text | Customer support, linked if identifiable, app functionality |
-| Location | Near me sorts locally. A submitted venue address may disclose where the author visited. The service may geocode a venue. | Review precise location and physical address classifications for submitted places and map providers before declaring |
-| Technical data | Cloudflare handles requests. The service uses a keyed IP hash for abuse limits. | Confirm provider log retention and any device, diagnostic or location processing before declaring |
+| Location | Near me sorts locally. A submitted venue address may disclose where the author visited. The service may geocode a venue. | Precise location for submitted venues, linked, app functionality. The device position used for sorting stays local. |
+| Technical data | Cloudflare handles requests. The service uses a keyed IP hash for abuse limits. | Other data for abuse prevention, app functionality. The quota key is a keyed hash of the network address. |
 
 No advertising or cross-app tracking SDK is integrated. No background location access is requested. Favorites, blocked profile IDs, blocked display names and hidden review IDs stay in local preferences until restored or the app is removed. Authentication tokens are kept in the device Keychain. App credentials and photo drafts are never included in the Git repository.
 
-## Draft mobile policy addendum
+## Mobile policy summary
 
 When you use the PEEVUE iPhone app, you can browse or contribute as a guest. Optional sign-in uses Supabase with the providers enabled for your account. The app stores session credentials in the iPhone Keychain. Signing out removes the local session. If you use Apple’s private relay, we may receive a relay email address.
 
@@ -28,7 +28,7 @@ Favorites and hidden items apply to this iPhone. Blocking a public profile filte
 
 ## Public release checks
 
-- Publish a reviewed privacy policy covering the mobile app and a working support link.
+- The mobile policy and support contact are live at https://peevue.com/privacy.
 - Verify the shared deletion flow with an isolated account. Build 3 supports in-app deletion and email sign-in. Add provider revocation before enabling Sign in with Apple.
 - Verify the reporting inbox, response coverage, blocking semantics, safety rules and timely moderation. Complete the user-generated content and age-rating questions with the account holder.
 - Review Apple’s [privacy definitions](https://developer.apple.com/app-store/app-privacy-details/), [account deletion guidance](https://developer.apple.com/support/offering-account-deletion-in-your-app/) and [review guidelines](https://developer.apple.com/app-store/review/guidelines/).
