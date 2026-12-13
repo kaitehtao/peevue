@@ -1,0 +1,115 @@
+// Use the actual Worker handlers against a disposable Postgres database.
+// Replace Supabase transport, auth and geocoding. No hosted writes or reads.
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync, readdirSync } from "node:fs";
+
+export async function verifyModeration(contentType, payload) {
+  const db = new PGlite();
+  const objects = new Map();
+  const actor = crypto.randomUUID();
+  const service = {
+    storage: { from(bucket) {
+      assert.equal(bucket, "review-photos");
+      return {
+        upload(key, data) { objects.set(key, data); return {}; },
+        download(key) { return { data: objects.get(key) }; },
+        remove(keys) { for (const key of keys) objects.delete(key); },
+      };
+    }},
+    from(table) {
+      assert.equal(table, "community_reviews");
+      let id, photo, status;
+      return {
+        select() { return this; },
+        eq(field, value) {
+          if (field === "id") id = value;
+          else if (field === "status") status = value;
+          else assert.fail(field);
+          return this;
+        },
+        contains(field, keys) {
+          assert.equal(field, "photo_keys");
+          photo = keys[0]; return this;
+        },
+        async maybeSingle() {
+          const result = await db.query("select receipt_hash from community_reviews where id=$1", [id]);
+          return {data:result.rows[0]};
+        },
+        async limit() {
+          return {data:(await db.query("select id from community_reviews where status=$1 and $2=any(photo_keys)", [status,photo])).rows};
+        },
+        async insert(r) {
+          await db.query(`insert into community_reviews
+            (id,receipt_hash,proposed_venue,proposed_bathroom,display_name,rating,body,visited,photo_keys,status)
+            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+            [r.id,r.receipt_hash,JSON.stringify(r.proposed_venue),JSON.stringify(r.proposed_bathroom),
+             r.display_name,r.rating,r.body,r.visited,r.photo_keys,r.status]);
+          return {};
+        },
+      };
+    },
+    async rpc(name,p) {
+      assert.equal(name, "moderate_review");
+      await db.query("select moderate_review($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        [p.p_id,p.p_actor,p.p_expected,p.p_status,p.p_note,p.p_photos,JSON.stringify(p.p_venue),p.p_passcode,JSON.stringify(p.p_bathroom)]);
+      return {};
+    },
+  };
+  try {
+    await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]); grant usage on schema public to service_role,anon,authenticated;");
+    for (const file of readdirSync("supabase/migrations").sort()) {
+      if (file.endsWith(".sql") && !file.includes("member_profiles")) await db.exec(readFileSync("supabase/migrations/"+file,"utf8"));
+    }
+    await db.query("insert into auth.users(id) values($1)", [actor]);
+    await db.query("insert into administrators(user_id) values($1)", [actor]);
+    await db.exec("set role service_role");
+    const { outputFiles } = await build({
+      stdin: { contents: `export * as submissions from "./app/api/reviews/route.ts";
+        export * as admin from "./app/api/admin/route.ts";
+        export * as photos from "./app/api/photos/[key]/route.ts";
+        export { setup } from "@/lib/supabase-server";`, resolveDir:process.cwd() },
+      platform:"node",format:"esm",bundle:true,write:false,
+      plugins:[{name:"offline",setup(b) {
+        b.onResolve({filter:/^@\/lib\/(supabase-server|automatic-location)$/},({path})=>({path,namespace:"offline"}));
+        b.onLoad({filter:/.*/,namespace:"offline"},({path})=>({contents:path.endsWith("location")
+          ? "export const withAddressPin = v => ({...v,latitude:36.12,longitude:-115.17})"
+          : `let db,actor;
+             export function setup(d,a){db=d;actor=a}
+             export const service=()=>db, admin=()=>({id:actor}), user=()=>null, ipQuota=()=>{}, configured=()=>true;
+             export const json=(data,status=200)=>Response.json(data,{status}),boundedBody=r=>r,photoUrls=()=>[];
+             export function sameOrigin(r){if(r.headers.get('Origin')!==new URL(r.url).origin)throw Error("Wrong origin")}
+             export class ApiError extends Error {}
+             export function failure(e){throw e}`}));
+      }}],
+    });
+    const api = await import("data:text/javascript;base64,"+Buffer.from(outputFiles[0].contents).toString("base64"));
+    api.setup(service,actor);
+    const post = (type,body)=>new Request("https://offline.invalid/api",{method:"POST",headers:{"Content-Type":type,Origin:"https://offline.invalid"},body});
+    const submit=()=>api.submissions.POST(post(contentType,payload));
+    const received=await submit();
+    assert.equal(received.status,201);
+    const {id,status}=await received.json();
+    assert.equal(status,"pending");
+    assert.equal((await (await submit()).json()).status,"received");
+    assert.equal(objects.size,1);
+    const key=[...objects.keys()][0];
+    const getPhoto=()=>api.photos.GET(null,{params:Promise.resolve({key})});
+    assert.equal((await getPhoto()).status,404);
+    const row=async()=> (await db.query("select *,updated_at::text as stamp from community_reviews where id=$1",[id])).rows[0];
+    const original=await row();
+    async function moderate(status) {
+      const updatedAt=(await row()).stamp;
+      const response=await api.admin.POST(post("application/json",JSON.stringify({id,status,updatedAt,note:"Local check",photos:[key],venue:original.proposed_venue,bathroom:original.proposed_bathroom})));
+      assert.equal(response.status,200);
+    }
+    await moderate("approved");
+    const published=await getPhoto();
+    assert.equal(published.status,200);
+    assert.deepEqual(new Uint8Array(await published.arrayBuffer()),objects.get(key));
+    await moderate("rejected");
+    assert.equal((await getPhoto()).status,404);
+    console.log("Offline Swift upload, duplicate receipt, moderation, photo retrieval and removal passed");
+  } finally { await db.close(); }
+}

@@ -20,6 +20,8 @@ After activation, a push to main runs validation and deploys the built Worker if
 
 ## Native iPhone work
 
-Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 build 1 reads production data and supports guest photo reviews. The site still runs from main. The mobile branch does not update the website.
+Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 build 2 uses the website API. The mobile branch does not deploy the site.
 
-The first iOS build passed four unit tests, one simulator UI test, three offline API contract cases and a local App Store distribution export. The website typecheck, 31 tests and build passed. No upload to Apple or live review submission was performed. Next, exercise capture on hardware and test the full submission and moderation flow with a separate development backend.
+Six iOS unit tests, a simulator UI test, three offline contract cases and an in-memory photo submission and moderation test passed. Website typecheck, 31 tests and build passed. Distribution signing and export succeeded locally. No live test review was posted.
+
+Before external testing, resolve the App Store Connect agreement prompt, create the app record and upload via TestFlight. Verify camera and location on hardware and check both sign-in providers against the correct backend. See the draft listing and privacy checklist under ios/Store. Keep tester details and signed artifacts outside Git.

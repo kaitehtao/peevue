@@ -27,7 +27,7 @@ struct Bathroom: Decodable, Identifiable {
 }
 struct Review: Decodable, Identifiable {
   let id, name, body, visited: String
-  let venueId, bathroomId: String?
+  let venueId, bathroomId, profileId: String?
   let rating: Int
   let photos: [String]
 }
@@ -131,9 +131,11 @@ enum API {
     req.httpBody = body
     return req
   }
-  static func send(_ draft: Draft) async throws {
+  static func send(_ draft: Draft, token: String?) async throws {
     struct Result: Decodable { let id, status, error: String? }
-    let (data, response) = try await URLSession.shared.data(for: request(draft))
+    var req = try request(draft)
+    if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+    let (data, response) = try await URLSession.shared.data(for: req)
     let result = try? JSONDecoder().decode(Result.self, from: data)
     guard let http = response as? HTTPURLResponse, [200, 201].contains(http.statusCode),
       result?.id == draft.id, ["pending", "received"].contains(result?.status ?? "")

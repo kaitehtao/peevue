@@ -52,6 +52,7 @@ enum JPEG {
 }
 
 struct Compose: View {
+  @EnvironmentObject var account: Account
   let venues: [Venue]
   let cameraFirst: Bool
   let success: () -> Void
@@ -101,7 +102,11 @@ struct Compose: View {
             }
           }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!draft.ready || busy)
         } footer: {
-          Text("Submitted as a guest to peevue.com. Only approved reviews appear publicly.")
+          Text(
+            account.session == nil
+              ? "Posting as a guest. Only approved reviews appear publicly."
+              : "Posting with your PEEVUE account. Your display name will be public after approval."
+          )
         }
       }
       .disabled(sending)
@@ -303,7 +308,8 @@ struct Compose: View {
     sending = true
     defer { sending = false }
     do {
-      try await API.send(draft)
+      let token = try await account.token()
+      try await API.send(draft, token: token)
       submitted = true
       dismiss()
     } catch { warning = error.localizedDescription }

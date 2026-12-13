@@ -44,6 +44,9 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
 }
 
 struct ContentView: View {
+  @EnvironmentObject var personal: Personal
+  @State private var settings = false
+  @State private var favorites = false
   @StateObject private var locator = Locator()
   @State private var feed: Feed?
   @State private var error: String?
@@ -78,7 +81,9 @@ struct ContentView: View {
     composing = true
   }
   var body: some View {
-    let places = venues.filter { $0.matches(query) }
+    let places = venues.filter {
+      $0.matches(query) && (!favorites || personal.saved.contains($0.id))
+    }
     NavigationStack {
       VStack(spacing: 0) {
         VStack(spacing: 16) {
@@ -94,6 +99,9 @@ struct ContentView: View {
                 .font(.subheadline.bold()).padding(.horizontal, 15).frame(height: 42)
                 .background(Color.lime, in: Capsule())
             }.disabled(locator.waiting)
+            Button("Account", systemImage: "person.crop.circle") { settings = true }.labelStyle(
+              .iconOnly
+            ).font(.title).frame(width: 44, height: 44)
           }
           HStack {
             Image(systemName: "magnifyingglass")
@@ -104,12 +112,21 @@ struct ContentView: View {
             }
           }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 16))
           HStack {
-            Text(locator.here == nil ? "Explore" : "Closest first").font(.title2.bold())
+            Text(favorites ? "Saved" : locator.here == nil ? "Explore" : "Nearest").font(
+              .title2.bold())
             if feed != nil {
               Text("\(places.count)").font(.subheadline.bold()).foregroundStyle(
                 Color.pine.opacity(0.82))
             }
             Spacer()
+            Button {
+              favorites.toggle()
+            } label: {
+              Label(
+                favorites ? "Show all" : "Favorites",
+                systemImage: favorites ? "heart.fill" : "heart"
+              ).labelStyle(.iconOnly).font(.title3).frame(width: 44, height: 44)
+            }
             Button {
               mapMode.toggle()
             } label: {
@@ -128,8 +145,11 @@ struct ContentView: View {
           Spacer()
         } else if places.isEmpty {
           ContentUnavailableView(
-            "No matching places", systemImage: "magnifyingglass",
-            description: Text("Try another name or add a place in a review."))
+            favorites ? "No saved matches" : "No matching places", systemImage: "magnifyingglass",
+            description: Text(
+              favorites
+                ? "Tap the heart on a place to save it."
+                : "Try another name or add a place in a review."))
         } else if mapMode {
           Map {
             ForEach(places) { venue in
@@ -155,7 +175,9 @@ struct ContentView: View {
                 Button {
                   selected = venue
                 } label: {
-                  VenueRow(venue: venue, here: locator.here)
+                  VenueRow(
+                    venue: venue, here: locator.here,
+                    cover: personal.cover(for: venue, in: feed?.reviews ?? []))
                 }.buttonStyle(.plain)
               }
             }.padding(.horizontal, 18).padding(.bottom, 14)
@@ -194,6 +216,7 @@ struct ContentView: View {
     .task { await refresh() }
     .onChange(of: phase) { _, next in if next == .active && !composing { Task { await refresh() } }
     }
+    .sheet(isPresented: $settings) { MemberSettings() }
     .sheet(isPresented: $composing) {
       Compose(venues: venues, initial: startVenue, cameraFirst: cameraFirst) { receipt = true }
         .tint(.pine).preferredColorScheme(.light)
@@ -246,9 +269,10 @@ struct Photo: View {
 struct VenueRow: View {
   let venue: Venue
   let here: CLLocation?
+  let cover: String?
   var body: some View {
     HStack(spacing: 14) {
-      Photo(path: venue.photos.first).frame(width: 104, height: 115).clipShape(
+      Photo(path: cover).frame(width: 104, height: 115).clipShape(
         RoundedRectangle(cornerRadius: 15))
       VStack(alignment: .leading, spacing: 6) {
         HStack {
@@ -272,6 +296,7 @@ struct VenueRow: View {
 }
 
 struct VenueDetail: View {
+  @EnvironmentObject var personal: Personal
   let venue: Venue
   let reviews: [Review]
   let enabled: Bool
@@ -281,6 +306,11 @@ struct VenueDetail: View {
       VStack(alignment: .leading, spacing: 18) {
         HStack {
           Text(venue.name).font(.title.bold())
+          Button(
+            personal.saved.contains(venue.id) ? "Remove favorite" : "Save favorite",
+            systemImage: personal.saved.contains(venue.id) ? "heart.fill" : "heart"
+          ) { personal.toggle(venue.id) }.labelStyle(.iconOnly).font(.title2).frame(
+            width: 44, height: 44)
           Spacer()
           Score(value: venue.score)
         }
@@ -297,7 +327,7 @@ struct VenueDetail: View {
             Label("Review this place", systemImage: "camera.fill").frame(maxWidth: .infinity)
           }.buttonStyle(.borderedProminent).controlSize(.large)
         }
-        ForEach(reviews) { review in
+        ForEach(reviews.filter { personal.visible($0) }) { review in
           VStack(alignment: .leading, spacing: 10) {
             HStack {
               Text(review.name).bold()
@@ -309,6 +339,7 @@ struct VenueDetail: View {
               Text("\(room.location) · \(room.gender)").font(.subheadline.bold())
             }
             Text(review.body)
+            ReviewControls(review: review)
             if !review.photos.isEmpty {
               TabView {
                 ForEach(review.photos, id: \.self) { Photo(path: $0) }

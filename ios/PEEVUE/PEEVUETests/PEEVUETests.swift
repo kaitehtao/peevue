@@ -70,3 +70,42 @@ struct PEEVUETests {
     #expect(UIImage(data: bytes)?.size.width == 1600)
   }
 }
+
+extension PEEVUETests {
+  @Test func validatesProviderCallbackAndPKCE() throws {
+    #expect(
+      LoginFlow.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+    #expect(try LoginFlow.code(URL(string: LoginFlow.callback + "?code=example")) == "example")
+    for value in [
+      "https://auth/callback?code=abc", LoginFlow.callback + "?code=a&code=b",
+      LoginFlow.callback + "?error=cancelled",
+    ] {
+      #expect(throws: API.Failure.self) { try LoginFlow.code(URL(string: value)) }
+    }
+  }
+  @Test func savedAndBlockedContentSurviveRelaunch() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let local = Personal(defaults: defaults)
+    let review = Review(
+      id: "r", name: "Guest", body: "Text", visited: "2026-01-01", venueId: "v", bathroomId: nil,
+      profileId: "public", rating: 4, photos: ["/api/photos/test.jpg"])
+    let venue = Venue(
+      id: "v", name: "Place", address: "Street", area: "Area", type: "Other",
+      access: "Public access", latitude: nil, longitude: nil, score: 4, count: 1,
+      photos: review.photos, bathrooms: [])
+    local.toggle("v")
+    local.blocked["public"] = "Member"
+    let again = Personal(defaults: defaults)
+    #expect(again.saved.contains("v"))
+    #expect(!again.visible(review))
+    #expect(again.cover(for: venue, in: [review]) == nil)
+    again.blocked.removeAll()
+    #expect(again.visible(review))
+    again.hidden.insert("r")
+    #expect(!again.visible(review))
+    #expect(again.cover(for: venue, in: [review]) == nil)
+  }
+}

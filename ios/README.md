@@ -18,4 +18,6 @@ After npm ci, run `bash ios/ContractTests/run.sh` from the repository root on a 
 
 A GitHub push does not distribute iOS builds. Archive the PEEVUE scheme for a generic iOS device, then use an App Store Connect export for signing validation. Keep exports under ignored outputs/ios. Check the distribution signature and provisioning profile before any upload.
 
-Before public release, test camera and photo permissions on an actual iPhone. Exercise upload, moderation and publication against an isolated development service before using any live submission as a test. Add in-app reporting and blocking, review privacy disclosures and complete App Store Connect metadata. Native sign-in and saved drafts are future work.
+Build 2 stores favorites, hidden reviews and member blocks locally. Reporting opens an email draft that the tester must send. Apple sign-in requires the backend to accept com.peevue.ios. Google sign-in uses PKCE and requires com.peevue.ios://auth/callback on the allowed redirect list. Verify both on hardware before advertising sign-in.
+
+The contract suite also tests upload, retry, approval and rejection against an isolated in-memory database and object store. Before public release, test camera, location and photo permissions on an actual iPhone, verify moderation and account deletion, and review the drafts in Store.

@@ -20,3 +20,6 @@ for (let i = 0; i < lines.length; i += 2) {
   sanitizeJpeg(new Uint8Array(await photo.arrayBuffer()));
   console.log("Local schema and photo check passed", i / 2 + 1);
 }
+
+const { verifyModeration } = await import("./moderation.mjs");
+await verifyModeration(lines[0], Buffer.from(lines[1], "base64"));
