@@ -1,0 +1,21 @@
+# PEEVUE for iPhone
+
+Open `ios/PEEVUE.xcworkspace` in Xcode 27.2 or later. Select the PEEVUE scheme and an iPhone simulator. The app targets iOS 17 and later. Automatic signing uses Lifetopia Corp and bundle ID `com.peevue.ios`. Apple account access, certificates and profiles stay outside Git.
+
+## Shared website data
+
+The native app reads public venues, bathroom details, photos and reviews from https://peevue.com/api/reviews. Pull down to refresh the list. Near me sorts on the device. It does not include the device coordinates in a submission. New addresses follow the website’s address lookup process. A venue links to its permanent website page.
+
+Camera and PhotosPicker images are redrawn as JPEGs with a maximum long edge of 1,600 pixels and a maximum of 2 MiB each. The guest form uses the live multipart endpoint only after consent and an explicit tap on Submit. Retries in the same form reuse the submission ID and receipt. Photos and draft text are held in memory. Closing a draft discards it.
+
+## Validation
+
+Run the PEEVUE scheme’s tests in Xcode. Unit tests cover photo encoding, limits, form structure and retry identity. The UI test needs a working public feed with contributions enabled. It switches views and cancels a draft without posting.
+
+After npm ci, run `bash ios/ContractTests/run.sh` from the repository root on a Mac with Xcode and Node 22.13+. This verifies multipart forms from Swift against the website schema and JPEG sanitizer entirely in memory.
+
+## Release boundaries
+
+A GitHub push does not distribute iOS builds. Archive the PEEVUE scheme for a generic iOS device, then use an App Store Connect export for signing validation. Keep exports under ignored outputs/ios. Check the distribution signature and provisioning profile before any upload.
+
+Before public release, test camera and photo permissions on an actual iPhone. Exercise upload, moderation and publication against an isolated development service before using any live submission as a test. Add in-app reporting and blocking, review privacy disclosures and complete App Store Connect metadata. Native sign-in and saved drafts are future work.

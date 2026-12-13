@@ -1,0 +1,146 @@
+import CoreLocation
+import Foundation
+
+struct Feed: Decodable {
+  let venues: [Venue]
+  let reviews: [Review]
+  let contributionsEnabled: Bool
+}
+struct Venue: Decodable, Identifiable {
+  let id, name, address, area, type, access: String
+  let latitude, longitude: Double?
+  let score: Double
+  let count: Int
+  let photos: [String]
+  let bathrooms: [Bathroom]
+  var position: CLLocation? {
+    guard let latitude, let longitude else { return nil }
+    return CLLocation(latitude: latitude, longitude: longitude)
+  }
+  func matches(_ text: String) -> Bool {
+    text.isEmpty
+      || [name, address, area, type].contains { $0.localizedCaseInsensitiveContains(text) }
+  }
+}
+struct Bathroom: Decodable, Identifiable {
+  let id, location, gender: String
+}
+struct Review: Decodable, Identifiable {
+  let id, name, body, visited: String
+  let venueId, bathroomId: String?
+  let rating: Int
+  let photos: [String]
+}
+
+struct Draft {
+  let id = UUID().uuidString.lowercased()
+  let receipt = UUID().uuidString.lowercased()
+  var venueID = ""
+  var bathroomID = ""
+  var location = ""
+  var gender = "Not specified"
+  var property = ""
+  var address = ""
+  var area = "Las Vegas area"
+  var category = "Public restroom"
+  var access = "Public access"
+  var name = "Guest"
+  var rating = 0
+  var notes = ""
+  var visited = Date()
+  var consent = false
+  var photos: [Data] = []
+
+  func valid(_ value: String, _ range: ClosedRange<Int>) -> Bool {
+    range.contains(value.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count)
+  }
+  var ready: Bool {
+    (venueID.isEmpty
+      ? valid(property, 2...120) && valid(address, 8...250) && valid(category, 2...60)
+        && bathroomID.isEmpty : true)
+      && (!bathroomID.isEmpty || valid(location, 2...120))
+      && (1...5).contains(rating) && valid(name, 2...50) && valid(notes, 10...1500)
+      && consent && photos.count <= 5 && photos.allSatisfy { $0.count <= 2_097_152 }
+  }
+  func submission() throws -> Data {
+    guard ready else { throw API.Failure("Check the fields and confirm permission to publish.") }
+    let date = DateFormatter()
+    date.locale = Locale(identifier: "en_US_POSIX")
+    date.timeZone = TimeZone(identifier: "America/Los_Angeles")
+    date.dateFormat = "yyyy-MM-dd"
+    var json: [String: Any] = [
+      "id": id, "name": name, "rating": rating, "body": notes,
+      "visited": date.string(from: visited), "consent": consent, "website": "",
+      "venueId": NSNull(), "venue": NSNull(), "bathroomId": NSNull(), "bathroom": NSNull(),
+    ]
+    if venueID.isEmpty {
+      json["venue"] =
+        [
+          "name": property, "address": address, "area": area, "type": category,
+          "access": access, "tags": [String](), "latitude": NSNull(), "longitude": NSNull(),
+          "locationSource": "manual",
+        ] as [String: Any]
+    } else {
+      json["venueId"] = venueID
+    }
+    if bathroomID.isEmpty {
+      json["bathroom"] = ["location": location, "gender": gender]
+    } else {
+      json["bathroomId"] = bathroomID
+    }
+    return try JSONSerialization.data(withJSONObject: json)
+  }
+}
+
+enum API {
+  static let site = URL(string: "https://peevue.com")!
+  static let endpoint = site.appending(path: "api/reviews")
+  struct Failure: LocalizedError {
+    let errorDescription: String?
+    init(_ text: String) { errorDescription = text }
+  }
+  static func feed() async throws -> Feed {
+    let (data, response) = try await URLSession.shared.data(from: endpoint)
+    guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+      throw Failure("Couldn’t refresh locations. Pull down to retry.")
+    }
+    return try JSONDecoder().decode(Feed.self, from: data)
+  }
+  static func request(_ draft: Draft) throws -> URLRequest {
+    let boundary = UUID().uuidString
+    var body = Data()
+    func write(_ string: String) { body.append(contentsOf: string.utf8) }
+    write("--\(boundary)\r\nContent-Disposition: form-data; name=\"submission\"\r\n\r\n")
+    body.append(try draft.submission())
+    write(
+      "\r\n--\(boundary)\r\nContent-Disposition: form-data; name=\"receipt\"\r\n\r\n\(draft.receipt)\r\n"
+    )
+    for (index, photo) in draft.photos.enumerated() {
+      write(
+        "--\(boundary)\r\nContent-Disposition: form-data; name=\"photos\"; filename=\"photo\(index).jpg\"\r\nContent-Type: image/jpeg\r\n\r\n"
+      )
+      body.append(photo)
+      write("\r\n")
+    }
+    write("--\(boundary)--\r\n")
+    var req = URLRequest(url: endpoint, timeoutInterval: 60)
+    req.httpMethod = "POST"
+    req.httpShouldHandleCookies = false
+    req.setValue(site.absoluteString, forHTTPHeaderField: "Origin")
+    req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+    req.httpBody = body
+    return req
+  }
+  static func send(_ draft: Draft) async throws {
+    struct Result: Decodable { let id, status, error: String? }
+    let (data, response) = try await URLSession.shared.data(for: request(draft))
+    let result = try? JSONDecoder().decode(Result.self, from: data)
+    guard let http = response as? HTTPURLResponse, [200, 201].contains(http.statusCode),
+      result?.id == draft.id, ["pending", "received"].contains(result?.status ?? "")
+    else {
+      throw Failure(
+        result?.error
+          ?? "Submission could not be confirmed. Retry this review to check its receipt.")
+    }
+  }
+}

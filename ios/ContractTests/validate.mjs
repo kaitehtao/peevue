@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { submissionSchema } from "../../lib/community.ts";
+import { sanitizeJpeg } from "../../lib/photo.ts";
+
+// Parse requests entirely in memory. Never send a fixture to the live Worker.
+const lines = readFileSync(0, "utf8").trim().split("\n");
+assert.equal(lines.length, 6);
+for (let i = 0; i < lines.length; i += 2) {
+  const request = new Request("https://peevue.com/api/reviews", {
+    method: "POST",
+    headers: { "Content-Type": lines[i] },
+    body: Buffer.from(lines[i + 1], "base64"),
+  });
+  const values = await request.formData();
+  submissionSchema.parse(JSON.parse(values.get("submission")));
+  assert.match(values.get("receipt"), /^[0-9a-f-]{36}$/i);
+  const photo = values.get("photos");
+  assert.equal(photo.type, "image/jpeg");
+  sanitizeJpeg(new Uint8Array(await photo.arrayBuffer()));
+  console.log("Local schema and photo check passed", i / 2 + 1);
+}

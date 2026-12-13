@@ -1,0 +1,311 @@
+import AVFoundation
+import PhotosUI
+import SwiftUI
+
+struct Camera: UIViewControllerRepresentable {
+  let complete: (UIImage?) -> Void
+  final class Delegate: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    let complete: (UIImage?) -> Void
+    init(_ complete: @escaping (UIImage?) -> Void) { self.complete = complete }
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { complete(nil) }
+    func imagePickerController(
+      _ picker: UIImagePickerController,
+      didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+    ) {
+      complete(info[.originalImage] as? UIImage)
+    }
+  }
+  func makeCoordinator() -> Delegate { Delegate(complete) }
+  func makeUIViewController(context: Context) -> UIImagePickerController {
+    let camera = UIImagePickerController()
+    camera.sourceType = .camera
+    camera.delegate = context.coordinator
+    return camera
+  }
+  func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+}
+
+enum JPEG {
+  static func resize(_ image: UIImage) throws -> Data {
+    let size = image.size
+    let side = max(size.width, size.height)
+    guard side > 0 else { throw API.Failure("Choose a different photo.") }
+    let scale = min(1, 1600 / side)
+    let frame = CGRect(
+      x: 0, y: 0, width: max(1, round(size.width * scale)),
+      height: max(1, round(size.height * scale)))
+    let format = UIGraphicsImageRendererFormat()
+    format.opaque = true
+    format.scale = 1
+    let result = UIGraphicsImageRenderer(size: frame.size, format: format).image { ctx in
+      UIColor.white.setFill()
+      ctx.fill(frame)
+      image.draw(in: frame)
+    }
+    for quality in [0.84, 0.68, 0.5, 0.35] {
+      if let data = result.jpegData(compressionQuality: quality), data.count <= 2_097_152 {
+        return data
+      }
+    }
+    throw API.Failure("This photo is too large. Choose another image.")
+  }
+}
+
+struct Compose: View {
+  let venues: [Venue]
+  let cameraFirst: Bool
+  let success: () -> Void
+  @State private var draft: Draft
+  @State private var camera = false
+  @State private var began = false
+  @State private var busy = false
+  @State private var sending = false
+  @State private var selection: [PhotosPickerItem] = []
+  @State private var warning: String?
+  @State private var discard = false
+  @State private var submitted = false
+  @Environment(\.dismiss) private var dismiss
+  let labels = [
+    "Choose a rating", "Needs attention", "Could be cleaner", "Mostly clean", "Very clean",
+    "Spotless",
+  ]
+  init(venues: [Venue], initial: String, cameraFirst: Bool, success: @escaping () -> Void) {
+    self.venues = venues
+    self.cameraFirst = cameraFirst
+    self.success = success
+    var value = Draft()
+    value.venueID = initial
+    _draft = State(initialValue: value)
+  }
+  var place: Venue? { venues.first { $0.id == draft.venueID } }
+  var body: some View {
+    NavigationStack {
+      Form {
+        photos
+        venueFields
+        bathroomFields
+        reviewFields
+        Section {
+          Toggle(
+            "I visited this bathroom, verified the address and agree to publish my name, review, photos and the venue location after moderation.",
+            isOn: $draft.consent)
+          Link("PEEVUE privacy policy", destination: API.site.appending(path: "privacy"))
+          Button {
+            Task { await submit() }
+          } label: {
+            HStack {
+              Spacer()
+              if sending { ProgressView() }
+              Text(sending ? "Submitting…" : "Submit for review").bold()
+              Spacer()
+            }
+          }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!draft.ready || busy)
+        } footer: {
+          Text("Submitted as a guest to peevue.com. Only approved reviews appear publicly.")
+        }
+      }
+      .disabled(sending)
+      .scrollDismissesKeyboard(.interactively)
+      .scrollContentBackground(.hidden).background(Color.paper)
+      .navigationTitle("New review").navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel") { discard = true }.disabled(sending)
+        }
+      }
+      .interactiveDismissDisabled()
+      .confirmationDialog("Discard this review?", isPresented: $discard, titleVisibility: .visible)
+      {
+        Button("Discard review", role: .destructive) { dismiss() }
+      }
+      .alert(
+        "Check your review",
+        isPresented: Binding(get: { warning != nil }, set: { if !$0 { warning = nil } })
+      ) {
+        Button("OK") { warning = nil }
+      } message: {
+        Text(warning ?? "")
+      }
+      .fullScreenCover(isPresented: $camera) {
+        Camera { image in
+          camera = false
+          guard let image else { return }
+          do { draft.photos.append(try JPEG.resize(image)) } catch {
+            warning = error.localizedDescription
+          }
+        }.ignoresSafeArea()
+      }
+      .task {
+        if cameraFirst && !began {
+          began = true
+          await takePhoto()
+        }
+      }
+    }.onDisappear { if submitted { success() } }
+  }
+
+  private var photos: some View {
+    Section {
+      if !draft.photos.isEmpty {
+        ScrollView(.horizontal) {
+          HStack {
+            ForEach(draft.photos.indices, id: \.self) { i in
+              if let image = UIImage(data: draft.photos[i]) {
+                Image(uiImage: image).resizable().scaledToFill().frame(width: 88, height: 96)
+                  .clipped().clipShape(RoundedRectangle(cornerRadius: 12))
+                  .overlay(alignment: .topTrailing) {
+                    Button {
+                      draft.photos.remove(at: i)
+                    } label: {
+                      Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.75)).font(.title2).padding(5)
+                    }.buttonStyle(.plain).accessibilityLabel("Remove photo \(i+1)")
+                  }
+              }
+            }
+          }
+        }
+      }
+      if draft.photos.count < 5 {
+        HStack {
+          Button {
+            Task { await takePhoto() }
+          } label: {
+            Label("Camera", systemImage: "camera.fill")
+          }
+          Spacer()
+          if busy { ProgressView() }
+          PhotosPicker(
+            selection: $selection, maxSelectionCount: 5 - draft.photos.count, matching: .images
+          ) {
+            Label("Library", systemImage: "photo.on.rectangle")
+          }
+        }.buttonStyle(.borderless).disabled(busy)
+          .onChange(of: selection) { _, items in
+            if !items.isEmpty {
+              busy = true
+              Task { await importPhotos(items) }
+            }
+          }
+      }
+    } header: {
+      Text("Photos · \(draft.photos.count) of 5")
+    } footer: {
+      Text(
+        "Only photograph empty restrooms where allowed. Check mirrors and reflections. Don’t include people or personal information."
+      )
+    }
+  }
+  private var venueFields: some View {
+    Section("Place") {
+      Picker("Property", selection: $draft.venueID) {
+        Text("Add a new place").tag("")
+        ForEach(venues) { venue in Text(venue.name + " · " + venue.address).tag(venue.id) }
+      }.pickerStyle(.navigationLink).onChange(of: draft.venueID) { _, _ in
+        draft.bathroomID = ""
+        draft.location = ""
+      }
+      if let place {
+        Text(place.address).font(.subheadline)
+      } else {
+        TextField("Property name", text: $draft.property)
+        TextField("Full street address, city and state", text: $draft.address, axis: .vertical)
+        Picker("Area", selection: $draft.area) {
+          ForEach(
+            [
+              "The Strip", "Chinatown / Spring Mountain Corridor", "Arts District", "Downtown",
+              "Summerlin", "Henderson", "North Las Vegas", "Las Vegas area", "Outside Las Vegas",
+            ], id: \.self
+          ) { Text($0) }
+        }
+        TextField("Category", text: $draft.category)
+        Picker("Access", selection: $draft.access) {
+          ForEach(["Public access", "Customers only", "Ask staff"], id: \.self) { Text($0) }
+        }
+      }
+    }
+  }
+  private var bathroomFields: some View {
+    Section("Bathroom") {
+      if let place, !place.bathrooms.isEmpty {
+        Picker("Which bathroom?", selection: $draft.bathroomID) {
+          Text("Add a bathroom").tag("")
+          ForEach(place.bathrooms) { room in Text("\(room.location) · \(room.gender)").tag(room.id)
+          }
+        }.pickerStyle(.navigationLink)
+      }
+      if draft.bathroomID.isEmpty {
+        TextField("Where inside? e.g. by the lobby", text: $draft.location)
+        Picker("Type", selection: $draft.gender) {
+          ForEach(["Men’s", "Women’s", "Unisex", "Family", "Not specified"], id: \.self) {
+            Text($0)
+          }
+        }
+      }
+    }
+  }
+  private var reviewFields: some View {
+    Section("Cleanliness") {
+      VStack(spacing: 10) {
+        HStack {
+          ForEach(1...5, id: \.self) { number in
+            Button {
+              draft.rating = number
+            } label: {
+              Image(systemName: "toilet.fill").font(.title2).frame(
+                maxWidth: .infinity, minHeight: 46
+              )
+              .background(
+                number <= draft.rating ? Color.lime : Color.paper,
+                in: RoundedRectangle(cornerRadius: 12))
+            }.buttonStyle(.borderless).accessibilityLabel("\(number) of 5, \(labels[number])")
+          }
+        }
+        Text(labels[draft.rating]).font(.subheadline.bold())
+      }
+      TextField("Your review (10–1,500 characters)", text: $draft.notes, axis: .vertical).lineLimit(
+        3...8)
+      TextField("Public display name", text: $draft.name)
+      DatePicker(
+        "Visited", selection: $draft.visited, in: Date(timeIntervalSince1970: 946_713_600)...Date(),
+        displayedComponents: .date
+      )
+      .environment(\.timeZone, TimeZone(identifier: "America/Los_Angeles")!)
+    }
+  }
+  private func takePhoto() async {
+    guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+      warning = "The camera is unavailable on this device. Choose Library to add photos."
+      return
+    }
+    if await AVCaptureDevice.requestAccess(for: .video) {
+      camera = true
+    } else {
+      warning = "Allow camera access in Settings or choose Library."
+    }
+  }
+  private func importPhotos(_ items: [PhotosPickerItem]) async {
+    defer {
+      selection = []
+      busy = false
+    }
+    do {
+      for item in items.prefix(5 - draft.photos.count) {
+        guard let data = try await item.loadTransferable(type: Data.self),
+          let image = UIImage(data: data)
+        else { throw API.Failure("Couldn’t read that photo. Try a different one.") }
+        draft.photos.append(try JPEG.resize(image))
+      }
+    } catch { warning = error.localizedDescription }
+  }
+  private func submit() async {
+    guard !sending, !busy, draft.ready else { return }
+    sending = true
+    defer { sending = false }
+    do {
+      try await API.send(draft)
+      submitted = true
+      dismiss()
+    } catch { warning = error.localizedDescription }
+  }
+}

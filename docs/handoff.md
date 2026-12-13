@@ -17,3 +17,9 @@ Before switching computers, push the intended commits and confirm the remote bra
 Use one deployment path for the peevue Worker. Check for an existing Cloudflare Workers Builds integration before enabling GitHub deployment. With Workers Builds disabled, configure the GitHub Actions repository secret CLOUDFLARE_API_TOKEN for the Worker account in wrangler.jsonc, limited to the necessary deployment permissions. Keep application secrets in Worker bindings.
 
 After activation, a push to main runs validation and deploys the built Worker if the commit is still current. Pull requests only validate. To release the current main without a new commit, run Validate PEEVUE manually on main. Inspect the deployment step and Worker version, then verify https://peevue.com and https://www.peevue.com. Database migrations are separate. To roll back code, revert the release commit through main and verify the new deployment.
+
+## Native iPhone work
+
+Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 build 1 reads production data and supports guest photo reviews. The site still runs from main. The mobile branch does not update the website.
+
+The first iOS build passed four unit tests, one simulator UI test, three offline API contract cases and a local App Store distribution export. The website typecheck, 31 tests and build passed. No upload to Apple or live review submission was performed. Next, exercise capture on hardware and test the full submission and moderation flow with a separate development backend.

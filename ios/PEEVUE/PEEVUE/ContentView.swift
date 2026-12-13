@@ -1,0 +1,323 @@
+import Combine
+import CoreLocation
+import MapKit
+import SwiftUI
+
+extension Color {
+  static let pine = Color(red: 0.07, green: 0.30, blue: 0.24)
+  static let lime = Color(red: 0.86, green: 0.94, blue: 0.53)
+  static let paper = Color(red: 0.96, green: 0.97, blue: 0.94)
+}
+
+final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
+  private let manager = CLLocationManager()
+  @Published var here: CLLocation?
+  @Published var message: String?
+  @Published var waiting = false
+  override init() {
+    super.init()
+    manager.delegate = self
+    manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+  }
+  func locate() {
+    message = nil
+    waiting = true
+    switch manager.authorizationStatus {
+    case .notDetermined: manager.requestWhenInUseAuthorization()
+    case .authorizedAlways, .authorizedWhenInUse: manager.requestLocation()
+    default:
+      waiting = false
+      message = "Allow location in Settings or search by place."
+    }
+  }
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    if waiting && manager.authorizationStatus != .notDetermined { locate() }
+  }
+  func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    here = locations.last
+    waiting = false
+  }
+  func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    waiting = false
+    message = "Couldn’t get your location. Try searching instead."
+  }
+}
+
+struct ContentView: View {
+  @StateObject private var locator = Locator()
+  @State private var feed: Feed?
+  @State private var error: String?
+  @State private var query = ""
+  @State private var selected: Venue?
+  @State private var composing = false
+  @State private var startVenue = ""
+  @State private var mapMode = false
+  @State private var receipt = false
+  @State private var cameraFirst = false
+  @Environment(\.scenePhase) private var phase
+
+  var venues: [Venue] {
+    let all = feed?.venues ?? []
+    guard let here = locator.here else { return all }
+    return all.sorted {
+      ($0.position?.distance(from: here) ?? .infinity)
+        < ($1.position?.distance(from: here) ?? .infinity)
+    }
+  }
+  func refresh() async {
+    do {
+      feed = try await API.feed()
+      error = nil
+    } catch is CancellationError {} catch {
+      self.error = "Couldn’t refresh PEEVUE. Check your connection."
+    }
+  }
+  func compose(_ venue: String = "", camera: Bool = false) {
+    startVenue = venue
+    cameraFirst = camera
+    composing = true
+  }
+  var body: some View {
+    let places = venues.filter { $0.matches(query) }
+    NavigationStack {
+      VStack(spacing: 0) {
+        VStack(spacing: 16) {
+          HStack {
+            Image("Seat").resizable().scaledToFit().frame(width: 35, height: 42)
+              .accessibilityHidden(true)
+            Text("peevue.").font(.system(size: 34, weight: .black, design: .rounded)).tracking(-1.7)
+            Spacer()
+            Button {
+              locator.locate()
+            } label: {
+              Label(locator.waiting ? "Finding…" : "Near me", systemImage: "location.fill")
+                .font(.subheadline.bold()).padding(.horizontal, 15).frame(height: 42)
+                .background(Color.lime, in: Capsule())
+            }.disabled(locator.waiting)
+          }
+          HStack {
+            Image(systemName: "magnifyingglass")
+            TextField("Search places or neighborhoods", text: $query)
+              .autocorrectionDisabled().submitLabel(.search)
+            if !query.isEmpty {
+              Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly)
+            }
+          }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 16))
+          HStack {
+            Text(locator.here == nil ? "Explore" : "Closest first").font(.title2.bold())
+            if feed != nil {
+              Text("\(places.count)").font(.subheadline.bold()).foregroundStyle(
+                Color.pine.opacity(0.82))
+            }
+            Spacer()
+            Button {
+              mapMode.toggle()
+            } label: {
+              Label(mapMode ? "List" : "Map", systemImage: mapMode ? "list.bullet" : "map").font(
+                .headline)
+            }
+          }
+        }.padding(.horizontal, 20).padding(.bottom, 12).padding(.top, 8)
+        if let message = locator.message { Text(message).font(.footnote).padding(8) }
+        if let error {
+          Button("\(error) Retry") { Task { await refresh() } }.padding()
+        }
+        if feed == nil {
+          Spacer()
+          if error == nil { ProgressView("Loading bathrooms…") }
+          Spacer()
+        } else if places.isEmpty {
+          ContentUnavailableView(
+            "No matching places", systemImage: "magnifyingglass",
+            description: Text("Try another name or add a place in a review."))
+        } else if mapMode {
+          Map {
+            ForEach(places) { venue in
+              if let pin = venue.position {
+                Annotation(venue.name, coordinate: pin.coordinate) {
+                  Button {
+                    selected = venue
+                  } label: {
+                    Score(value: venue.score)
+                  }
+                }
+              }
+            }
+          }.id(query).overlay(alignment: .top) {
+            if !places.contains(where: { $0.position != nil }) {
+              Text("No map pins for these places").padding().background(.regularMaterial)
+            }
+          }
+        } else {
+          ScrollView {
+            LazyVStack(spacing: 14) {
+              ForEach(places) { venue in
+                Button {
+                  selected = venue
+                } label: {
+                  VenueRow(venue: venue, here: locator.here)
+                }.buttonStyle(.plain)
+              }
+            }.padding(.horizontal, 18).padding(.bottom, 14)
+          }.refreshable { await refresh() }.scrollDismissesKeyboard(.immediately)
+        }
+        if feed?.contributionsEnabled == true {
+          HStack(spacing: 12) {
+            Button {
+              compose(camera: true)
+            } label: {
+              Label("Take a photo", systemImage: "camera.fill").font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 54).background(Color.pine, in: Capsule())
+                .foregroundStyle(.white)
+            }
+            Button {
+              compose()
+            } label: {
+              Label("Review", systemImage: "square.and.pencil").font(.headline).padding(
+                .horizontal, 18
+              ).frame(minHeight: 54).background(Color.lime, in: Capsule())
+            }
+          }.padding(.horizontal, 18).padding(.vertical, 10)
+        } else if feed != nil {
+          Text("Submissions are paused").padding()
+        }
+      }
+      .background(Color.paper.ignoresSafeArea())
+      .navigationDestination(item: $selected) { venue in
+        VenueDetail(
+          venue: venue, reviews: feed?.reviews.filter { $0.venueId == venue.id } ?? [],
+          enabled: feed?.contributionsEnabled == true
+        ) { compose(venue.id) }
+      }
+    }
+    .foregroundStyle(Color.pine).tint(.pine).preferredColorScheme(.light)
+    .task { await refresh() }
+    .onChange(of: phase) { _, next in if next == .active && !composing { Task { await refresh() } }
+    }
+    .sheet(isPresented: $composing) {
+      Compose(venues: venues, initial: startVenue, cameraFirst: cameraFirst) { receipt = true }
+        .tint(.pine).preferredColorScheme(.light)
+    }
+    .alert("Review received", isPresented: $receipt) {
+      Button("Done") {}
+    } message: {
+      Text("PEEVUE will check your review before it appears here and on peevue.com.")
+    }
+  }
+}
+
+extension Venue: Hashable {
+  static func == (lhs: Venue, rhs: Venue) -> Bool { lhs.id == rhs.id }
+  func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+struct Score: View {
+  let value: Double
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: "toilet.fill").font(.caption)
+      Text(value, format: .number.precision(.fractionLength(1))).font(.subheadline.bold())
+    }.padding(.horizontal, 10).padding(.vertical, 6).background(Color.lime, in: Capsule())
+      .foregroundStyle(Color.pine)
+      .accessibilityElement(children: .ignore).accessibilityLabel(
+        "\(value, specifier:"%.1f") out of 5")
+  }
+}
+struct Photo: View {
+  let path: String?
+  var body: some View {
+    GeometryReader { geo in
+      AsyncImage(
+        url: path.flatMap {
+          $0.hasPrefix("/api/photos/") ? URL(string: $0, relativeTo: API.site)?.absoluteURL : nil
+        }
+      ) { phase in
+        if let image = phase.image {
+          image.resizable().scaledToFill()
+        } else {
+          ZStack {
+            Color.pine.opacity(0.09)
+            Image(systemName: "building.2").font(.title).foregroundStyle(Color.pine.opacity(0.8))
+          }
+        }
+      }.frame(width: geo.size.width, height: geo.size.height).clipped()
+    }
+  }
+}
+struct VenueRow: View {
+  let venue: Venue
+  let here: CLLocation?
+  var body: some View {
+    HStack(spacing: 14) {
+      Photo(path: venue.photos.first).frame(width: 104, height: 115).clipShape(
+        RoundedRectangle(cornerRadius: 15))
+      VStack(alignment: .leading, spacing: 6) {
+        HStack {
+          Text(venue.area.uppercased()).font(.caption2.bold()).tracking(0.6).lineLimit(1)
+          Spacer()
+          if let here, let pos = venue.position {
+            Text("\(pos.distance(from:here)/1609.344,specifier:"%.1f") mi").font(.caption.bold())
+          }
+        }.foregroundStyle(Color.pine.opacity(0.82))
+        Text(venue.name).font(.system(.headline, design: .rounded, weight: .bold)).lineLimit(2)
+        Text(venue.access).font(.caption).foregroundStyle(Color.pine.opacity(0.82))
+        HStack {
+          Score(value: venue.score)
+          Text(venue.count == 1 ? "1 review" : "\(venue.count) reviews").font(.caption)
+          Spacer()
+          Image(systemName: "chevron.right").font(.caption.bold())
+        }
+      }
+    }.padding(10).background(.white, in: RoundedRectangle(cornerRadius: 23))
+  }
+}
+
+struct VenueDetail: View {
+  let venue: Venue
+  let reviews: [Review]
+  let enabled: Bool
+  let compose: () -> Void
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        HStack {
+          Text(venue.name).font(.title.bold())
+          Spacer()
+          Score(value: venue.score)
+        }
+        Text("\(venue.type) · \(venue.access)").font(.subheadline.bold())
+        Link(
+          destination: URL(string: "https://maps.apple.com/")!.appending(queryItems: [
+            URLQueryItem(name: "q", value: venue.address)
+          ])
+        ) {
+          Label(venue.address, systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+        }
+        if enabled {
+          Button(action: compose) {
+            Label("Review this place", systemImage: "camera.fill").frame(maxWidth: .infinity)
+          }.buttonStyle(.borderedProminent).controlSize(.large)
+        }
+        ForEach(reviews) { review in
+          VStack(alignment: .leading, spacing: 10) {
+            HStack {
+              Text(review.name).bold()
+              Spacer()
+              Text(review.visited).font(.caption)
+              Score(value: Double(review.rating))
+            }
+            if let room = venue.bathrooms.first(where: { $0.id == review.bathroomId }) {
+              Text("\(room.location) · \(room.gender)").font(.subheadline.bold())
+            }
+            Text(review.body)
+            if !review.photos.isEmpty {
+              TabView {
+                ForEach(review.photos, id: \.self) { Photo(path: $0) }
+              }.tabViewStyle(.page).frame(height: 260).clipShape(RoundedRectangle(cornerRadius: 15))
+            }
+          }.padding().background(.white, in: RoundedRectangle(cornerRadius: 20))
+        }
+        Link("Open on peevue.com", destination: API.site.appending(path: "bathrooms/\(venue.id)"))
+      }.padding(20)
+    }.background(Color.paper).navigationBarTitleDisplayMode(.inline)
+  }
+}
