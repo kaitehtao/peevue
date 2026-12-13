@@ -17,7 +17,7 @@
 | Keywords | bathroom,toilet,cleanliness,public,nearby,map,road trip,Las Vegas,locator,facilities |
 | Copyright | © 2026 Lifetopia Corp |
 
-Confirm the support page and mobile policy updates are live before submitting the listing. The SKU is a proposal until the Apple record is created.
+Confirm the support page and mobile policy updates are live before submitting the listing. Apple registered the listed SKU for iOS with limited team access.
 
 ## Promotional text
 
