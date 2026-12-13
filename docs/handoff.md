@@ -28,6 +28,6 @@ App Store Connect now has PEEVUE 1.0 (2) under com.peevue.ios. The upload succee
 
 ## App Store review draft
 
-Version 1.0 has build 2 attached, manual release selected and the review contact saved privately in App Store Connect. Listing text, Travel category, rights, privacy URL, free price and availability in 175 regions were configured. No public submission or release has occurred.
+Version 1.0 has build 2 attached, manual release selected and the review contact saved privately in App Store Connect. Listing text, Travel category, rights, privacy URL and free pricing were configured. Availability is United States only, with automatic expansion to future storefronts disabled. Apple showed the other 174 storefronts processing removal. No public submission or release has occurred.
 
-Apple validation flagged the medium Dynamic Island iPhone screenshot, age ratings, App Privacy answers and two mainland China compliance declarations. Recheck the current record before submitting. The local 6.3-inch capture set uses 1206 × 2622 opaque PNGs. Confirm the sign-in and account deletion path against Apple’s guidelines before review. Keep contact details and screenshots out of Git.
+After the US-only change, Apple validation flagged the medium Dynamic Island iPhone screenshot, age ratings and App Privacy answers. The local 6.3-inch capture set uses 1206 × 2622 opaque PNGs. Build 2 offers deletion by email only. If sign-in creates an account, provide an in-app deletion flow or a direct link to a dedicated deletion page before review. Keep contact details and screenshots out of Git.
