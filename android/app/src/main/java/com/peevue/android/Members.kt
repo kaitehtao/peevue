@@ -39,6 +39,7 @@ fun AccountPage(store: Store, navigate: (String) -> Unit) {
                     store.run {
                         try {
                             store.user = store.api.login(email, password)
+                            store.accepted = false
                             store.profileName =
                                 store
                                     .privateCall("profile")
@@ -177,9 +178,13 @@ fun Profile(store: Store) {
                     if (profile.optBoolean("share_email"))
                         Check("Show my email publicly", contact) { contact = it }
                 }
+                Rules(store)
                 Action(
                     "Save profile",
-                    !store.busy && name.trim().length in 2..50 && bio.length <= 500,
+                    store.accepted &&
+                        !store.busy &&
+                        name.trim().length in 2..50 &&
+                        bio.length <= 500,
                 ) {
                     store.run {
                         val payload =
@@ -260,10 +265,12 @@ fun History(store: Store) {
                 Hint(
                     "Empty restrooms only. Editing an approved review hides it until it’s approved again. Admin edits can publish immediately."
                 )
+                Rules(store)
                 Check("I agree to publish these changes.", agree) { agree = it }
                 Action(
                     "Save changes",
-                    agree &&
+                    store.accepted &&
+                        agree &&
                         !store.busy &&
                         name.trim().length in 2..50 &&
                         summary(rating, notes).length <= 1500,
@@ -326,7 +333,8 @@ fun Inbox(store: Store) {
                         person.optBoolean("allow_messages", true)
                 ) {
                     Field("Private message", text, 5) { text = it }
-                    Action("Send", text.trim().length in 1..2000 && !store.busy) {
+                    Rules(store)
+                    Action("Send", store.accepted && text.trim().length in 1..2000 && !store.busy) {
                         store.run {
                             store.privateCall(
                                 "messages",
@@ -444,6 +452,7 @@ fun Inbox(store: Store) {
                     .distinctBy { it.s("user_id") }
                     .filter { p ->
                         p.s("user_id") != store.user &&
+                            p.s("user_id") !in store.muted &&
                             p.s("display_name").contains(query, true) &&
                             store.blocks.none { it.s("user_id") == p.s("user_id") }
                     }
@@ -472,6 +481,7 @@ fun Inbox(store: Store) {
                             )
                         }
                         if (p.s("bio").isNotBlank()) Hint(p.s("bio"))
+                        ReportContent(store, "member", id)
                     }
                 }
                 store.blocks.forEach { p ->

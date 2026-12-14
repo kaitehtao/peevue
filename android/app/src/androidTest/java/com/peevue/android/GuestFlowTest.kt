@@ -61,6 +61,8 @@ class GuestFlowTest {
         preview("review")
         ui.onNodeWithText("4").performScrollTo().performClick()
         ui.onNodeWithText("Cleanliness: 4/5").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("I agree to these community rules.").performScrollTo().performClick()
+        ui.onNodeWithText("Community rules accepted for this session.").assertExists()
         ui.onNodeWithText("Submit for review").assertIsNotEnabled()
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithText("Keep editing").performClick()

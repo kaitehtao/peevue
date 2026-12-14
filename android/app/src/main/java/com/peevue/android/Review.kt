@@ -334,8 +334,12 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
             ) {
                 d.consent = it
             }
+            Rules(store)
             d.issue?.let { Hint(it) }
-            Action("Submit for review", d.consent && d.issue == null && !store.busy) {
+            Action(
+                "Submit for review",
+                store.accepted && d.consent && d.issue == null && !store.busy,
+            ) {
                 store.run {
                     val body = multipart("submission", d.submission(), d.images, d.receipt)
                     val result = store.api.call("/api/reviews", body, store.user)

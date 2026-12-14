@@ -154,6 +154,7 @@ class Service {
 }
 
 class Store(app: Application) : AndroidViewModel(app) {
+    var accepted by mutableStateOf(false)
     val api = Service()
     private val prefs = app.getSharedPreferences("local", 0)
     var feed by mutableStateOf(JSONObject())
@@ -255,6 +256,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         }
 
     fun clearAccount(delete: Boolean = false) {
+        accepted = false
         user = null
         mail = JSONObject()
         blocks = emptyList()

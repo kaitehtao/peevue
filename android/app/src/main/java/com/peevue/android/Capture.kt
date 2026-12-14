@@ -252,7 +252,9 @@ fun locationAction(store: Store, onFix: suspend (Location) -> Unit): () -> Unit 
                             Manifest.permission.ACCESS_FINE_LOCATION,
                         )
                     )
-                }) { Text("Continue") }
+                }) {
+                    Text("Continue")
+                }
             },
             dismissButton = { TextButton({ explain = false }) { Text("Skip") } },
         )

@@ -75,7 +75,12 @@ fun Context.open(url: String) {
     try {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: android.content.ActivityNotFoundException) {
-        android.widget.Toast.makeText(this, "No app can open this link.", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(
+                this,
+                "No app can open this link.",
+                android.widget.Toast.LENGTH_SHORT,
+            )
+            .show()
     }
 }
 
@@ -422,7 +427,11 @@ fun Explore(store: Store, select: (String) -> Unit) {
                             )
                             Text(
                                 "★ " +
-                                    String.format(java.util.Locale.US, "%.1f", v.optDouble("score")) +
+                                    String.format(
+                                        java.util.Locale.US,
+                                        "%.1f",
+                                        v.optDouble("score"),
+                                    ) +
                                     "  ·  " +
                                     v.s("count") +
                                     " reviews",
@@ -544,15 +553,8 @@ fun Details(store: Store, v: JSONObject, review: () -> Unit) {
                         TextButton({ store.local("muted", store.muted + r.s("profileId")) }) {
                             Text("Hide author")
                         }
-                    TextButton({
-                        ctx.open(
-                            "mailto:kaitehtao@gmail.com?subject=" +
-                                Uri.encode("PEEVUE report " + r.s("id"))
-                        )
-                    }) {
-                        Text("Report")
-                    }
                 }
+                ReportContent(store, "review", r.s("id"))
             }
         }
     }
