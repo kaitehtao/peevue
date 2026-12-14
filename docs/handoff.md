@@ -24,7 +24,7 @@ Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md)
 
 Seven iOS unit tests, a simulator UI test, three offline contract cases and an in-memory photo submission and moderation test passed. Website typecheck, 34 tests and build passed. Distribution signing and export succeeded locally. No live test review was posted.
 
-App Store Connect received PEEVUE 1.0 builds 2, 3 and 4 under com.peevue.ios. An empty internal group and an invitation-only external group exist. The requested testers are in the private group with no build assigned. External testing is separate from App Store review. Verify the beta contact and notes, then assign the build and request external beta review. Verify camera and location on hardware and check email sign-in against the correct backend. See the draft listing and privacy checklist under ios/Store. Keep tester details and signed artifacts outside Git.
+On December 13, 2026 PEEVUE Private Beta showed three external testers and iOS 1.0 (4) Waiting for Review in TestFlight. Automatic tester notifications were selected. All three showed No Builds Available pending beta approval. Check invitation status after approval. External testing is separate from App Store review. Verify camera and Near me on hardware and check email sign-in against the correct backend. New venue addresses are entered manually. Keep tester details and signed artifacts outside Git.
 
 ## App Store review
 
