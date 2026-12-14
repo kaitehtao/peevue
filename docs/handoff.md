@@ -20,17 +20,17 @@ After activation, a push to main runs validation and deploys the built Worker if
 
 ## Native iPhone work
 
-Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 builds 4 and 5 use the website API. Use main for releases. Publishing only the feature branch does not deploy the website.
+Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 builds 4 through 6 use the website API. Use main for releases. Publishing only the feature branch does not deploy the website.
 
 Seven iOS unit tests, a simulator UI test, three offline contract cases and an in-memory photo submission and moderation test passed. Website typecheck, 34 tests and build passed. Distribution signing and export succeeded locally. No live test review was posted.
 
-On December 13, 2026 PEEVUE Private Beta showed three external testers and iOS 1.0 (5) Waiting for Review in TestFlight. Automatic tester notifications were selected. Build 4 was withdrawn and showed Ready to Submit. Do not resubmit it. Check invitation status after approval. External testing is separate from App Store review. Verify camera and Near me on hardware and check email sign-in against the correct backend. Build 4 requires manual entry of new venue addresses. Keep tester details and signed artifacts outside Git.
+On December 13, 2026 PEEVUE Private Beta showed three external testers and iOS 1.0 (6) Waiting for Review in TestFlight. Automatic tester notifications were selected. Builds 4 and 5 were withdrawn. Do not resubmit earlier builds. Check invitation status after approval. External testing is separate from App Store review. Verify camera and Near me on hardware and check email sign-in against the correct backend. Build 4 requires manual entry of new venue addresses. Keep tester details and signed artifacts outside Git.
 
 ## App Store review
 
-On December 13, 2026 App Store Connect confirmed submission of iOS 1.0 (5) after withdrawal of build 4 and showed Waiting for Review. The app is free, United States only, with manual release and no automatic storefront expansion. Watch for Apple messages. Do not resubmit or release without checking the current status and obtaining release authorization.
+On December 13, 2026 App Store Connect confirmed submission of iOS 1.0 (6) after withdrawal of build 5 and showed Waiting for Review. The app is free, United States only, with manual release and no automatic storefront expansion. Watch for Apple messages. Do not resubmit or release without checking the current status and obtaining release authorization.
 
-Apple accepted four medium Dynamic Island screenshots (Explore, Map, Details, Review). The calculated rating was 13+ and the eight App Privacy categories were published. Review notes cover guest access, camera testing, moderation and shared account deletion. Build 3 added deletion and build 4 improved review button contrast. Keep contact details, screenshots and signed artifacts out of Git.
+Apple accepted four medium Dynamic Island screenshots (Explore, Map, Details, Review). The calculated rating was 13+ and the nine App Privacy categories were published. Review notes cover guest access, camera testing, moderation and shared account deletion. Build 3 added deletion and build 4 improved review button contrast. Keep contact details, screenshots and signed artifacts out of Git.
 
 ## December 13 release
 
@@ -46,4 +46,6 @@ Build 5 passed 11 iOS unit tests and one simulator UI walkthrough. The exported 
 
 ## Build 6 member features
 
-Build 6 adds rating-only guest submissions, quick descriptions, business category suggestions, profiles and photos, review history and photo edits, and opt-in messages with blocking, reports and foreground unread notifications. It uses the existing database. The public directory returns bio and avatar availability for public profiles only. See ios/README.md for testing and limits. Node 22.16 npm ci, typecheck, 34 tests, build and isolated submission checks passed, including short and empty comments. Xcode ran 16 unit tests successfully and exported a verified Lifetopia Corp distribution build. Keep all reviewer credentials out of Git. Verify deployment, update chat rating and message privacy, and confirm the Build 6 review receipts before release.
+Build 6 adds rating-only guest submissions, quick descriptions, business category suggestions, profiles and photos, review history and photo edits, and opt-in messages with blocking, reports and foreground unread notifications. It uses the existing database. The public directory returns bio and avatar availability for public profiles only. See ios/README.md for testing and limits. Node 22.16 npm ci, typecheck, 34 tests, build and isolated submission checks passed, including short and empty comments. Xcode ran 16 unit tests successfully and exported a verified Lifetopia Corp distribution build. Keep all reviewer credentials out of Git. The simulator walkthrough passed. GitHub Actions run 49228649785 deployed eddc1bd and both live domains served the updated privacy copy. The public member directory response was checked.
+
+Apple confirmed 1 Item Submitted for iOS 1.0 (6) on December 13. Both review queues showed Waiting for Review. Automatic notifications were selected for the existing three external testers. Apple retained 13+ with Messaging and Chat enabled. The published message disclosure is linked, for functionality, with no tracking. Private review fields include a dedicated member whose website login was verified. Check review messages and invitations, then verify physical iPhone camera and GPS, signed-in photo edits, and two-member messaging before authorizing manual release. No public iOS release yet.
