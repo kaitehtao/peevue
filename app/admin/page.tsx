@@ -1,4 +1,5 @@
 "use client";
+import { LocationTools } from "@/components/community/location-tools";
 import { batchEligible } from "@/lib/moderation";
 import { PhotoCheck } from "@/components/social/photo-check";
 import { ContributorControls } from "@/components/social/contributor-controls";
@@ -12,6 +13,7 @@ import { YelpField } from "@/components/community/yelp-field";
 import { BathroomFields } from "@/components/community/bathroom-fields";
 import type { BathroomInput, VenueInput } from "@/lib/community";
 type Entry = {
+  matches?: (VenueInput & {id:string;location_source:VenueInput["locationSource"];yelp_url:string|null})[];
   user_id: string|null;
   id: string;
   bathrooms: BathroomInput | null;
@@ -93,6 +95,13 @@ function QueueCard({ entry, onDone, selected, toggle }: { entry: Entry; onDone: 
       {entry.user_id && <ContributorControls member={entry.user_id}/>}
       <ReviewEditor review={entry} admin onSaved={onDone}/>
       <details><summary>Approval and publication controls</summary><form className="review-form" onSubmit={decide}>
+        {!!entry.matches?.length && <section>
+          <h3>Possible existing businesses</h3>
+          <p>Check the suite and name. Choose a match to use its saved details, or leave this as a separate property.</p>
+          {entry.matches.map(p=><button type="button" className="secondary" key={p.id} onClick={()=>setVenue({...p,locationSource:p.location_source,yelpUrl:p.yelp_url||""})}>{p.name} · {p.address}</button>)}
+          <p>Approving under {venue.name} · {venue.address}</p>
+          <button className="secondary" type="button" onClick={()=>setVenue(initial)}>Restore submitted details</button>
+        </section>}
         <YelpField value={venue.yelpUrl} onChange={yelpUrl=>setVenue({...venue,yelpUrl})}/>
         <BathroomFields value={bathroom} onChange={setBathroom}/>
         <label>Bathroom passcode <small>(optional)</small><input type="text" maxLength={40} autoComplete="off" value={passcode} onChange={e=>setPasscode(e.target.value)}/><small className="photo-rule">Published with this review. Clear the field to withhold the code.</small></label>
@@ -283,6 +292,7 @@ export default function Admin() {
             </div>
             {status==="pending" && <p>Batch approval is for checked text reviews at existing bathrooms. Review photos, door codes and place changes individually.</p>}
           </section>
+          <LocationTools/>
           <details><summary>Community reports</summary><AdminReports/></details>
         </>}
         {busy ? (

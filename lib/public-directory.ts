@@ -1,11 +1,54 @@
+import { database } from "@/lib/storage";
 import { service } from "@/lib/supabase-server";
+import { group, type Place, type Room, type Visit } from "./location-groups";
+import { ledger } from "./location-ledger";
+
+type ReviewRow = Visit & {
+  user_id: string | null;
+  display_name: string;
+  rating: number;
+  body: string;
+  passcode: string;
+  visited: string;
+  created_at: string;
+  updated_at: string;
+  photo_keys: string[];
+};
+type VenueRow = Place & {
+  area: string;
+  location_source: string;
+  type: string;
+  access: string;
+  yelp_url: string | null;
+};
 export async function publicDirectory() {
- const db=service();
- const {data:reviews,error}=await db.from("community_reviews").select("id,venue_id,bathroom_id,display_name,rating,body,visited,updated_at,photo_keys").eq("status","approved").order("updated_at",{ascending:false}).limit(1000);
- if(error) throw error;
- const ids=[...new Set(reviews.map(r=>r.venue_id).filter(Boolean))];
- if(!ids.length) return {reviews,venues:[],bathrooms:[]};
- const [{data:venues,error:ve},{data:bathrooms,error:be}]=await Promise.all([db.from("venues").select("id,name,address,area,type,access,yelp_url").in("id",ids),db.from("bathrooms").select("id,venue_id,location,gender").in("venue_id",ids)]);
- if(ve||be) throw ve||be;
- return {reviews,venues:venues!,bathrooms:bathrooms!.filter(b=>reviews.some(r=>r.bathroom_id===b.id))};
+  const db = service();
+  async function read<T>(table: string, columns: string) {
+    const rows: T[] = [];
+    for (let offset = 0; ; offset += 200) {
+      let query = db.from(table).select(columns);
+      if (table === "community_reviews") query = query.eq("status", "approved");
+      const { data, error } = await query
+        .order("id")
+        .range(offset, offset + 199);
+      if (error) throw error;
+      rows.push(...(data as unknown as T[]));
+      if (data.length < 200) return rows;
+    }
+  }
+  const reviews = await read<ReviewRow>(
+    "community_reviews",
+    "id,user_id,venue_id,bathroom_id,display_name,rating,body,passcode,visited,created_at,updated_at,photo_keys",
+  );
+  reviews.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const [all, rooms] = await Promise.all([
+    read<VenueRow>("venues", "*"),
+    read<Room>("bathrooms", "id,venue_id,location,gender"),
+  ]);
+  const used = new Set(reviews.map((r) => r.venue_id));
+  const log = await ledger(
+    database(),
+    all.filter((p) => used.has(p.id)),
+  );
+  return { ...group(all, rooms, reviews, log), log, all, rooms };
 }

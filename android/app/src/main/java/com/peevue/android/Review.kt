@@ -237,6 +237,20 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
             else {
                 Field("Business name", d.property) { d.property = it }
                 Field("Street address, city and state", d.address, 3) { d.address = it }
+                val typed = d.property.trim()
+                val street = d.address.substringBefore(",").trim()
+                val matches = venues.filter {
+                    (typed.length >= 3 && it.s("name").contains(typed, ignoreCase = true)) ||
+                        (street.length >= 6 && it.s("address").contains(street, ignoreCase = true))
+                }.sortedByDescending { it.s("address") == d.address }.take(4)
+                if (matches.isNotEmpty()) Hint("Is this your location? Check the street and suite.")
+                matches.forEach { match ->
+                    TextButton(onClick = {
+                        d.select(Place(match.s("id"), "", "", match.s("type"), match.s("area"), 0f))
+                    }) {
+                        Text(match.s("name") + " · " + match.s("address") + " · " + match.optInt("count") + " reviews")
+                    }
+                }
                 Field("Category", d.type) { d.type = it }
                 Choice("Area", d.area, areas) { d.area = it }
                 Choice("Access", d.access, listOf("Public access", "Customers only", "Ask staff")) {

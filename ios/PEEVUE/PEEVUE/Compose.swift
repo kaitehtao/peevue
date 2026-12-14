@@ -292,6 +292,15 @@ struct Compose: View {
     }
   }
 
+  private var existingPlaces: [Venue] {
+    let name = draft.property.trimmingCharacters(in: .whitespacesAndNewlines)
+    let street = draft.address.split(separator: ",").first.map(String.init) ?? ""
+    return Array(venues.filter {
+      (name.count >= 3 && $0.name.localizedCaseInsensitiveContains(name))
+        || (street.count >= 6 && $0.address.localizedCaseInsensitiveContains(street))
+    }.sorted { $0.address == draft.address && $1.address != draft.address }.prefix(4))
+  }
+
   private var venueFields: some View {
     Section("Place") {
       nearby
@@ -309,6 +318,23 @@ struct Compose: View {
       } else {
         TextField("Property name", text: $draft.property)
         TextField("Full street address, city and state", text: $draft.address, axis: .vertical)
+        if !existingPlaces.isEmpty {
+          Text("Is this your location? Check the address and suite.").font(.subheadline)
+          ForEach(existingPlaces) { venue in
+            Button {
+              draft.venueID = venue.id
+              draft.property = ""
+              draft.address = ""
+              draft.bathroomID = ""
+              draft.consent = false
+            } label: {
+              VStack(alignment: .leading) {
+                Text(venue.name + " · " + String(venue.count) + " reviews")
+                Text(venue.address).font(.caption)
+              }
+            }.buttonStyle(.borderless)
+          }
+        }
         DisclosureGroup(draft.category + " · " + draft.access + " · " + draft.area) {
           Picker("Area", selection: $draft.area) {
             ForEach(

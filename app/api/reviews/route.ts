@@ -1,3 +1,4 @@
+import {publicDirectory} from "@/lib/public-directory";
 import { contributorStatus } from "@/lib/contributor";
 import { withAddressPin } from "@/lib/automatic-location";
 import { submissionSchema } from "@/lib/community";
@@ -19,23 +20,7 @@ export async function GET() {
     if (!configured())
       return json({ reviews: [], venues: [], contributionsEnabled: false });
     const db = service();
-    const { data: reviews, error } = await db
-      .from("community_reviews")
-      .select(
-        "id,user_id,venue_id,bathroom_id,display_name,rating,body,passcode,visited,created_at,photo_keys",
-      )
-      .eq("status", "approved")
-      .order("created_at", { ascending: false })
-      .limit(1000);
-    if (error) throw error;
-    const ids = [...new Set(reviews.map((r) => r.venue_id))];
-    const { data: venues, error: venueError } = ids.length
-      ? await db.from("venues").select("*").in("id", ids)
-      : { data: [], error: null };
-    if (venueError) throw venueError;
-    const bathroomIds = [...new Set(reviews.map(r => r.bathroom_id).filter(Boolean))];
-    const {data: bathrooms, error: bathroomError} = bathroomIds.length ? await db.from("bathrooms").select("*").in("id",bathroomIds) : {data:[],error:null};
-    if (bathroomError) throw bathroomError;
+    const {reviews,venues,bathrooms}=await publicDirectory();
     const authors=[...new Set(reviews.map(r=>r.user_id).filter(Boolean))];
     const profiles=authors.length?await db.from("member_profiles").select("user_id").eq("is_public",true).in("user_id",authors):{data:[],error:null};
     if(profiles.error)throw profiles.error;
@@ -135,9 +120,15 @@ export async function POST(request: Request) {
         );
     }
     if (input.bathroomId) {
-      const {data,error} = await db.from("bathrooms").select("id").eq("id",input.bathroomId).eq("venue_id",input.venueId!).maybeSingle();
+      const {data,error} = await db.from("bathrooms").select("id,venue_id").eq("id",input.bathroomId).maybeSingle();
       if(error) throw error;
       if(!data) throw new ApiError(400,"Choose a bathroom within the selected property.");
+      if(data.venue_id!==input.venueId){
+        const {roots}=await publicDirectory();
+        if(roots.get(data.venue_id)!==input.venueId)throw new ApiError(400,"Choose a bathroom within the selected property.");
+        // Preserve the composite bathroom/property foreign key for linked rooms.
+        input.venueId=data.venue_id;
+      }
     }
     if(input.venue && !input.venueId) input.venue = await withAddressPin(input.venue);
     const files = form.getAll("photos");

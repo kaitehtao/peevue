@@ -54,6 +54,13 @@ export default function Home() {
         contributionsEnabled: boolean;
       };
       if (!r.ok) throw new Error(d.error);
+      const url=new URL(window.location.href);
+      const requested=url.searchParams.get("review");
+      if(requested && d.venues.some(v=>v.id===requested)){
+        setSubmission({venueId:requested});
+        url.searchParams.delete("review");
+        window.history.replaceState(window.history.state,"",url);
+      }
       setVenues(d.venues);
       setReviews(d.reviews);
       setEnabled(d.contributionsEnabled);

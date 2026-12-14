@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { suggestions } from "@/lib/location-groups";
 import { compress } from "@/lib/compress-photo";
 import { Camera, Toilet, X } from "lucide-react";
 import {
@@ -44,6 +45,7 @@ export function Submission({
     [identityReady, setIdentityReady] = useState(false);
   const [id] = useState(() => crypto.randomUUID()),
     [receipt] = useState(() => crypto.randomUUID());
+  const matches=useMemo(()=>suggestions(venue,venues).slice(0,4),[venue,venues]);
   const previews = useMemo(
     () => files.map((f) => URL.createObjectURL(f)),
     [files],
@@ -154,13 +156,17 @@ export function Submission({
                 <option value="new">Add a new property</option>
                 {venues.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.name} · {v.area}
+                    {v.name} · {v.address}
                   </option>
                 ))}
               </select>
             </label>
             {venueId === "new" ? (
-              <VenueFields value={venue} onChange={setVenue} categories={venues.map(v=>v.type)} />
+              <><VenueFields value={venue} onChange={setVenue} categories={venues.map(v=>v.type)} />
+              {matches.length>0&&<section className="moderation-card"><h3>Is this your location?</h3>
+              <p>Pick an existing business to add your visit to its reviews. Check the street and suite.</p>
+              {matches.map(({p})=><button type="button" className="secondary" key={p.id} onClick={()=>{setVenueId(p.id);setBathroomId("new");setYelpUrl("")}}>{p.name} · {p.address}</button>)}
+              </section>}</>
             ) : (
               <p>{venues.find((v) => v.id === venueId)?.address}</p>
             )}

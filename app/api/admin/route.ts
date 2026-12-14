@@ -1,3 +1,5 @@
+import { suggestions } from "@/lib/location-groups";
+import { publicDirectory } from "@/lib/public-directory";
 import { withAddressPin } from "@/lib/automatic-location";
 import { decision, details, moderationRow, prepareDecision } from "@/lib/moderation";
 import { z } from "zod";
@@ -32,12 +34,19 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: status === "pending" }).order("id")
       .range(page*size,(page+1)*size-1);
     if (error) throw error;
+    const places=!mobile&&status==="pending"&&data.some(r=>!r.venue_id&&r.proposed_venue)
+      ? (await publicDirectory()).venues : [];
     return json({
       total: count,
       reviews: await Promise.all(
         data.map(async (r) => {
           const photos = await photoUrls(r.photo_keys);
-          if (!mobile) return {...r,photos};
+          if (!mobile) {
+            const matches = !r.venue_id && r.proposed_venue && places.length
+              ? suggestions(r.proposed_venue,places).filter(x=>x.same||x.d<150).slice(0,4).map(({p})=>p)
+              : [];
+            return {...r,photos,matches};
+          }
           const info = details(moderationRow.parse(r));
           return {...r,photos,place:info?.venue.name,address:info?.venue.address,
             location:info?.bathroom.location,gender:info?.bathroom.gender,yelp:info?.venue.yelpUrl};
