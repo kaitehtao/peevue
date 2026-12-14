@@ -53,6 +53,7 @@ fun AccountPage(store: Store, navigate: (String) -> Unit) {
                 TextButton({ ctx.open("$SITE/account") }) { Text("Manage account on peevue.com") }
             } else {
                 Heading("My PEEVUE")
+                key(store.user) { ReviewActivity(store, navigate) }
                 Action("My profile") { navigate("Profile") }
                 Action("My reviews and photos") { navigate("My reviews") }
                 Action("Messages · ${store.unread.size} unread") { navigate("Messages") }
@@ -82,7 +83,7 @@ fun AccountPage(store: Store, navigate: (String) -> Unit) {
                 "The map requests tiles from OpenStreetMap for the area you view. Photo uploads are re-encoded without the original location metadata. The venue and address you submit can appear publicly after moderation."
             )
             TextButton({ ctx.open("$SITE/privacy") }) { Text("Privacy policy") }
-            TextButton({ ctx.open("mailto:kaitehtao@gmail.com") }) { Text("Contact support") }
+            TextButton({ ctx.open("mailto:kai@lifetopia.com") }) { Text("Contact support") }
             TextButton({ ctx.open("https://www.openstreetmap.org/copyright") }) {
                 Text("Map data © OpenStreetMap contributors")
             }

@@ -34,7 +34,7 @@ export async function verifyModeration(contentType, payload) {
           photo = keys[0]; return this;
         },
         async maybeSingle() {
-          const result = await db.query("select receipt_hash from community_reviews where id=$1", [id]);
+          const result = await db.query("select *,updated_at::text as updated_at from community_reviews where id=$1", [id]);
           return {data:result.rows[0]};
         },
         async limit() {
@@ -77,7 +77,7 @@ export async function verifyModeration(contentType, payload) {
           ? "export const withAddressPin = v => ({...v,latitude:36.12,longitude:-115.17})"
           : `let db,actor;
              export function setup(d,a){db=d;actor=a}
-             export const service=()=>db, admin=()=>({id:actor}), user=()=>null, ipQuota=()=>{}, configured=()=>true;
+             export const notifyQueue=async()=>{throw Error("offline")}, service=()=>db, admin=()=>({id:actor}), user=()=>null, ipQuota=()=>{}, configured=()=>true;
              export const json=(data,status=200)=>Response.json(data,{status}),boundedBody=r=>r,photoUrls=()=>[];
              export function sameOrigin(r){if(r.headers.get('Origin')!==new URL(r.url).origin)throw Error("Wrong origin")}
              export class ApiError extends Error {}
@@ -104,7 +104,16 @@ export async function verifyModeration(contentType, payload) {
       const response=await api.admin.POST(post("application/json",JSON.stringify({id,status,updatedAt,note:"Local check",photos:[key],venue:original.proposed_venue,bathroom:original.proposed_bathroom})));
       assert.equal(response.status,200);
     }
-    await moderate("approved");
+    const mobile = (overrides={}) => api.admin.POST(new Request("https://offline.invalid/api/admin?view=mobile",{
+      method:"POST",headers:{"Content-Type":"application/json",Origin:"https://offline.invalid"},
+      body:JSON.stringify({id,status:"approved",updatedAt:original.stamp,note:"",photos:[key],checked:true,
+        keepPasscode:false,name:original.proposed_venue.name,address:original.proposed_venue.address,
+        location:original.proposed_bathroom.location,...overrides})
+    }));
+    await assert.rejects(mobile({checked:false}), /400/);
+    await assert.rejects(mobile({photos:[crypto.randomUUID()+".jpg"]}), /409/);
+    assert.equal((await mobile()).status,200);
+    await assert.rejects(mobile(), /409/);
     const published=await getPhoto();
     assert.equal(published.status,200);
     assert.deepEqual(new Uint8Array(await published.arrayBuffer()),objects.get(key));

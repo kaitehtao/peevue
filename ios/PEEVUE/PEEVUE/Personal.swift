@@ -60,6 +60,7 @@ struct MemberSettings: View {
               Label("Messages", systemImage: "bubble.left.and.bubble.right")
             }.badge(inbox.unread.count)
             NavigationLink("My reviews and photos") { ReviewHistory() }
+            ReviewActivity().id(session.user.id)
             Button("Sign out") { account.signOut() }
             Button("Delete account", role: .destructive) { confirming = true }
               .confirmationDialog(
@@ -107,6 +108,7 @@ struct MemberSettings: View {
               )
               .frame(height: 48).disabled(account.busy)
             }
+            Link("Create a PEEVUE account", destination: API.site.appending(path:"account").appending(queryItems:[URLQueryItem(name:"mode",value:"signup")]))
             if account.googleEnabled {
               Button("Continue with Google") { account.google() }.frame(maxWidth: .infinity)
                 .buttonStyle(.bordered).controlSize(.large).disabled(account.busy)

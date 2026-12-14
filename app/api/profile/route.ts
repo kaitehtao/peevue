@@ -1,3 +1,4 @@
+import { contributorStatus } from "@/lib/contributor";
 import { z } from "zod";
 import { ApiError,boundedBody,failure,json,sameOrigin,service,user,quota } from "@/lib/supabase-server";
 import { sanitizeJpeg } from "@/lib/photo";
@@ -9,7 +10,9 @@ export async function GET(request:Request){try{
  return json({profile:data,avatarUrl,userId:who!.id});
 }catch(e){return failure(e);}}
 export async function POST(request:Request){let uploaded:string|null=null;let saved=false;try{
- sameOrigin(request);const who=await user(request,true);await quota('profile:'+who!.id,20,3600);
+ sameOrigin(request);const who=await user(request,true);
+    if (contributorStatus(who)==="paused") throw new ApiError(403,"Contributions are paused for this account. Contact PEEVUE support.");
+await quota('profile:'+who!.id,20,3600);
  const form=await(await boundedBody(request,3*1024*1024)).formData();const p=schema.parse(JSON.parse(String(form.get('profile'))));
  if(p.share_email&&(!p.is_public||!who!.email_confirmed_at||!who!.email))throw new ApiError(400,'A public profile and verified account email are required to show an email contact link.');
  const db=service();const {data:old,error:oldError}=await db.from('member_profiles').select('avatar_key').eq('user_id',who!.id).maybeSingle();if(oldError)throw oldError;

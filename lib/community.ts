@@ -191,3 +191,8 @@ export function areaFor(
     return "The Strip";
   return "Las Vegas area";
 }
+
+export function quickReview(rating:number, body:string) {
+  const text = body.trim();
+  return text.length >= 10 ? text : [`Cleanliness: ${rating}/5`, text].filter(Boolean).join(" · ");
+}

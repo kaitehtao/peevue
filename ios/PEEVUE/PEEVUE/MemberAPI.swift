@@ -41,12 +41,14 @@ struct Mailbox: Decodable {
 }
 
 enum MemberEndpoint: String {
-  case me, profile, messages, social, members
+  case me, profile, messages, social, members, admin
+  case activity = "me/activity"
   case edit = "reviews/edit"
   func request() -> URLRequest {
     var r = URLRequest(
       url: API.site.appending(path: "api/" + rawValue), cachePolicy: .reloadIgnoringLocalCacheData,
       timeoutInterval: 25)
+    if self == .admin { r.url = r.url?.appending(queryItems: [URLQueryItem(name:"view",value:"mobile")]) }
     r.httpShouldHandleCookies = false
     r.setValue(API.site.absoluteString, forHTTPHeaderField: "Origin")
     return r

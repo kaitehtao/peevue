@@ -27,6 +27,7 @@ import {
   type Review,
 } from "@/lib/community";
 export default function Home() {
+  const [guestReceipt,setGuestReceipt] = useState(false);
   const [venues, setVenues] = useState<Venue[]>([]),
     [reviews, setReviews] = useState<Review[]>([]),
     [enabled, setEnabled] = useState(false),
@@ -162,6 +163,7 @@ export default function Home() {
           <div role="status" className="success">
             <Check size={19} />
             {success}
+            {guestReceipt ? <span>Guest reviews stay separate. <a className="inline-link" href="/account?mode=signup">Create an account for future reviews</a></span> : <a className="inline-link" href="/account">Track approval in my account</a>}
             <button aria-label="Dismiss message" onClick={() => setSuccess("")}>
               <X size={17} />
             </button>
@@ -455,7 +457,8 @@ export default function Home() {
           initialBathroom={submission.bathroomId}
           enabled={enabled}
           onClose={() => setSubmission(null)}
-          onSuccess={(id) => {
+          onSuccess={(id,guest) => {
+            setGuestReceipt(guest);
             setSubmission(null);
             setSuccess(
               "Thank you! Your review is awaiting approval. Reference: " +

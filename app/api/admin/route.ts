@@ -1,4 +1,5 @@
 import { withAddressPin } from "@/lib/automatic-location";
+import { decision, details, moderationRow, prepareDecision } from "@/lib/moderation";
 import { z } from "zod";
 import { venueSchema, bathroomSchema } from "@/lib/community";
 import {
@@ -17,21 +18,30 @@ export async function GET(request: Request) {
     const status = new URL(request.url).searchParams.get("status") || "pending";
     if (!["pending", "approved", "rejected"].includes(status))
       throw new ApiError(400, "Choose a valid status.");
-    const { data, error } = await service()
+    const mobile = new URL(request.url).searchParams.get("view")==="mobile";
+    const page = Number(new URL(request.url).searchParams.get("page") ?? "0");
+    if (!Number.isSafeInteger(page) || page < 0 || page > 100000)
+      throw new ApiError(400,"Choose a valid page.");
+    const size = mobile ? 25 : 40;
+    const { data, error, count } = await service()
       .from("community_reviews")
       .select(
-        "id,venue_id,bathroom_id,proposed_bathroom,proposed_yelp_url,bathrooms(location,gender),display_name,rating,body,passcode,visited,created_at,updated_at,photo_keys,status,moderation_note,proposed_venue,venues(*)",
+        "id,user_id,venue_id,bathroom_id,proposed_bathroom,proposed_yelp_url,bathrooms(location,gender),display_name,rating,body,passcode,visited,created_at,updated_at,photo_keys,status,moderation_note,proposed_venue,venues(*)", {count:"exact"},
       )
       .eq("status", status)
-      .order("created_at", { ascending: false })
-      .limit(100);
+      .order("created_at", { ascending: status === "pending" }).order("id")
+      .range(page*size,(page+1)*size-1);
     if (error) throw error;
     return json({
+      total: count,
       reviews: await Promise.all(
-        data.map(async (r) => ({
-          ...r,
-          photos: await photoUrls(r.photo_keys),
-        })),
+        data.map(async (r) => {
+          const photos = await photoUrls(r.photo_keys);
+          if (!mobile) return {...r,photos};
+          const info = details(moderationRow.parse(r));
+          return {...r,photos,place:info?.venue.name,address:info?.venue.address,
+            location:info?.bathroom.location,gender:info?.bathroom.gender,yelp:info?.venue.yelpUrl};
+        }),
       ),
     });
   } catch (e) {
@@ -53,7 +63,18 @@ export async function POST(request: Request) {
     sameOrigin(request);
     const who = await admin(request);
     const raw = await (await boundedBody(request, 12000)).json();
-    const parsed = action.safeParse(raw);
+    let payload = raw;
+    if (new URL(request.url).searchParams.get("view")==="mobile") {
+      const parsed = decision.safeParse(raw);
+      if (!parsed.success) throw new ApiError(400,"Check the review details and confirm your decision.");
+      const {data,error} = await service().from("community_reviews")
+        .select("id,status,updated_at,photo_keys,passcode,proposed_venue,venues(*),proposed_bathroom,bathrooms(location,gender),proposed_yelp_url")
+        .eq("id",parsed.data.id).eq("status","pending").maybeSingle();
+      if (error) throw error;
+      payload = data && prepareDecision(moderationRow.parse(data),parsed.data);
+      if (!payload) throw new ApiError(409,"This submission changed. Refresh the queue.");
+    }
+    const parsed = action.safeParse(payload);
     if (!parsed.success)
       throw new ApiError(
         400,

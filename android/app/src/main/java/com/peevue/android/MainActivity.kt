@@ -186,6 +186,7 @@ fun App(store: Store) {
     var route by rememberSaveable { mutableStateOf("Explore") }
     var origin by rememberSaveable { mutableStateOf("Explore") }
     var id by rememberSaveable { mutableStateOf("") }
+    var guestReceipt by remember { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     val snack = remember { SnackbarHostState() }
@@ -201,6 +202,7 @@ fun App(store: Store) {
                     discard = true
                     return
                 }
+                "Admin",
                 "My reviews",
                 "Messages",
                 "Profile" -> "Account"
@@ -228,6 +230,16 @@ fun App(store: Store) {
                     delay(30000)
                 }
             }
+    }
+    if (guestReceipt) {
+        val context = LocalContext.current
+        AlertDialog(
+            onDismissRequest = { guestReceipt = false },
+            title = { Text("Review received") },
+            text = { Text("Your guest review is awaiting approval. Create an account to manage future reviews. This review will stay separate.") },
+            confirmButton = { TextButton({ guestReceipt = false }) { Text("Done") } },
+            dismissButton = { TextButton({ guestReceipt = false; context.open("$SITE/account?mode=signup") }) { Text("Create account") } }
+        )
     }
     if (discard)
         AlertDialog(
@@ -321,7 +333,8 @@ fun App(store: Store) {
                         ComposeReview(store, it) {
                             store.draft = null
                             route = "Explore"
-                            store.notice = "Received. Your review will appear after moderation."
+                            if (store.user == null) guestReceipt = true
+                            else store.notice = "Received. Check Account for approval updates."
                         }
                     } ?: LaunchedEffect(Unit) { route = "Explore" }
                 "Account" -> AccountPage(store, ::navigate)
@@ -329,6 +342,7 @@ fun App(store: Store) {
                     if (store.user == null) LaunchedEffect(Unit) { route = "Account" }
                     else
                         when (route) {
+                            "Admin" -> key(store.user) { Moderation(store) }
                             "My reviews" -> History(store)
                             "Profile" -> Profile(store)
                             "Messages" -> Inbox(store)

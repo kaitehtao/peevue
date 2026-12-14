@@ -1,3 +1,4 @@
+import { contributorStatus } from "@/lib/contributor";
 import {z} from 'zod';
 import {ApiError,boundedBody,failure,json,quota,sameOrigin,service,user} from '@/lib/supabase-server';
 export async function GET(request:Request){try{
@@ -12,6 +13,8 @@ const action=z.discriminatedUnion('action',[
 export async function POST(request:Request){try{
  sameOrigin(request);const who=await user(request,true),db=service();const p=action.parse(await(await boundedBody(request,12000)).json());
  if(p.action==='send'){
+    if (contributorStatus(who)==="paused") throw new ApiError(403,"Contributions are paused for this account. Contact PEEVUE support.");
+
   if(!who!.email_confirmed_at)throw new ApiError(403,'Verify your account before messaging.');
   await quota('message:'+who!.id,30,3600);await quota('message-pair:'+who!.id+':'+p.recipient,10,3600);
   const {error}=await db.rpc('send_member_message',{p_sender:who!.id,p_recipient:p.recipient,p_body:p.body});if(error)throw new ApiError(400,'Messaging is unavailable. Both members must enable messages on their public profiles.');

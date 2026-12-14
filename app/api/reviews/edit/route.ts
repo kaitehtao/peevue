@@ -1,3 +1,4 @@
+import { contributorStatus } from "@/lib/contributor";
 import { withAddressPin } from "@/lib/automatic-location";
 import { editReviewSchema } from "@/lib/community";
 import { sanitizeJpeg } from "@/lib/photo";
@@ -9,6 +10,8 @@ export async function POST(request: Request) {
   try {
     sameOrigin(request);
     const who = await user(request, true);
+    if (contributorStatus(who)==="paused") throw new ApiError(403,"Contributions are paused for this account. Contact PEEVUE support.");
+
     const isAdmin = await administratorAccess(who!);
     await quota("edit:" + who!.id, 30, 3600);
     const db = service();

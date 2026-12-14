@@ -9,7 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ratingLabels, todayInVegas, type Venue } from "@/lib/community";
+import { quickReview, ratingLabels, todayInVegas, type Venue } from "@/lib/community";
 import { browserClient, sessionHeaders } from "@/lib/supabase-browser";
 import { YelpField } from "./yelp-field";
 import { BathroomFields } from "./bathroom-fields";
@@ -28,7 +28,7 @@ export function Submission({
   initialBathroom?: string;
   enabled: boolean;
   onClose: () => void;
-  onSuccess: (id: string) => void;
+  onSuccess: (id: string, guest:boolean) => void;
 }) {
   const [yelpUrl,setYelpUrl] = useState("");
   const [bathroomId, setBathroomId] = useState(initialBathroom || "new");
@@ -91,7 +91,7 @@ export function Submission({
         bathroom: bathroomId === "new" ? bathroom : null,
         name: fields.get("name"),
         rating: Number(rating),
-        body: fields.get("body"),
+        body: quickReview(Number(rating),String(fields.get("body") ?? "")),
         passcode: fields.get("passcode") || "",
         visited: fields.get("visited"),
         consent: fields.get("consent") === "on",
@@ -108,7 +108,7 @@ export function Submission({
       });
       const result = (await response.json()) as { error?: string; id: string };
       if (!response.ok) throw new Error(result.error);
-      onSuccess(result.id);
+      onSuccess(result.id,identity==="Guest");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -204,7 +204,7 @@ export function Submission({
                   name="name"
                   minLength={2}
                   maxLength={50}
-                  placeholder="e.g. Alex"
+                  defaultValue={identity === "Guest" ? "Guest" : ""} key={identity} placeholder="e.g. Alex"
                   autoComplete="nickname"
                 />
               </label>
@@ -226,11 +226,9 @@ export function Submission({
               <small id="passcode-help" className="photo-rule">Share a bathroom door code if one is needed. It will appear with your review after approval.</small>
             </label>
             <label>
-              Your review
+              Your review <small>Optional · leave blank to share your rating only</small>
               <textarea
                 name="body"
-                required
-                minLength={10}
                 maxLength={1500}
                 rows={4}
                 placeholder="Clean floors? Stocked soap? Tell others what to expect."

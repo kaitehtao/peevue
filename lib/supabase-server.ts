@@ -1,3 +1,4 @@
+import { sendQueueAlert, type AlertSettings } from "@/lib/review-alert";
 import { env } from "cloudflare:workers";
 import { createClient, type User } from "@supabase/supabase-js";
 import { verifiedAdministratorEmail } from "@/lib/admin-identity";
@@ -162,4 +163,9 @@ export async function photoUrls(keys: string[]) {
     .createSignedUrls(keys, 300);
   if (error) throw error;
   return data.map((p) => p.signedUrl || "");
+}
+
+export async function notifyQueue() {
+  const result = await sendQueueAlert(env as AlertSettings);
+  if (result === "failed") console.warn("Review alert unavailable");
 }

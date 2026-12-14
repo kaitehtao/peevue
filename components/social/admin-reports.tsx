@@ -1,4 +1,5 @@
 "use client";
+import { ContributorControls } from "./contributor-controls";
 import { useState } from "react";
 import { memberFetch } from "@/lib/supabase-browser";
 
@@ -27,11 +28,13 @@ export function AdminReports() {
     <button className="secondary" onClick={load}>Load reports</button>
     <p role="status">{status}</p>
     {content.map(r => <article key={r.kind + r.target + r.reason}>
+      {r.kind==="member" && <ContributorControls member={r.target}/>}
       <p>{r.created_at} UTC · {r.reason}</p>
       {r.kind === "member" ? <a className="inline-link" href={"/members/" + r.target}>View reported member</a>
         : <p>Reported review and author · <code>{r.target}</code></p>}
     </article>)}
     {reports.map(r => <article key={r.id}>
+      <ContributorControls member={r.member_messages.sender}/>
       <p>Reported message · {r.reason}</p><blockquote>{r.member_messages.body}</blockquote>
       <a className="inline-link" href={"/members/" + r.member_messages.sender}>View sender</a>
     </article>)}

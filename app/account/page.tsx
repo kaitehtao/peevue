@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { DeleteAccount } from "@/components/community/delete-account";
+import { ReviewActivity } from "@/components/social/review-activity";
 import { AdminReports } from "@/components/social/admin-reports";
 import { ProfileEditor } from "@/components/social/profile-editor";
 import { ReviewEditor, type EditableReview } from "@/components/community/review-editor";
@@ -192,6 +193,7 @@ export default function Account() {
           enabled &&
           (user && mode !== "recovery" && mode !== "reset" ? (
             <>
+              <ReviewActivity key={user.id}/>
               <div className="account-actions">
                 <p>Signed in as {user.email}</p>
                 <button

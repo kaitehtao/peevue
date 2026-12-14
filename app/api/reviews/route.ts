@@ -1,3 +1,4 @@
+import { contributorStatus } from "@/lib/contributor";
 import { withAddressPin } from "@/lib/automatic-location";
 import { submissionSchema } from "@/lib/community";
 import { sanitizeJpeg } from "@/lib/photo";
@@ -7,6 +8,7 @@ import {
   configured,
   failure,
   ipQuota,
+  notifyQueue,
   json,
   sameOrigin,
   service,
@@ -82,6 +84,8 @@ export async function POST(request: Request) {
     const db = service();
     await ipQuota(request, "submit", 8, 3600);
     const who = await user(request);
+    if (contributorStatus(who)==="paused") throw new ApiError(403,"Contributions are paused for this account. Contact PEEVUE support.");
+
     const form = await (await boundedBody(request)).formData();
     let raw: unknown;
     try {
@@ -177,6 +181,8 @@ export async function POST(request: Request) {
         status: "pending",
       });
     if (error) throw error;
+    // A mail failure must never undo a committed submission or remove its images.
+    await notifyQueue().catch(() => undefined);
     return json({ id: input.id, status: "pending" }, 201);
   } catch (e) {
     if (uploaded.length)

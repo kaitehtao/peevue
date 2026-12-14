@@ -261,9 +261,10 @@ struct ContentView: View {
         .tint(.pine).preferredColorScheme(.light)
     }
     .alert("Review received", isPresented: $receipt) {
+      if account.session == nil { Button("Create account for future reviews") { settings = true } }
       Button("Done") {}
     } message: {
-      Text("PEEVUE will check your review before it appears here and on peevue.com.")
+      Text(account.session == nil ? "Your guest review is awaiting approval. It stays separate from any account you create." : "See approval updates in Account → My reviews and photos.")
     }
   }
 }
