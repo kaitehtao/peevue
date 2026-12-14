@@ -1,0 +1,352 @@
+package com.peevue.android
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import java.time.*
+import java.util.UUID
+import org.json.*
+
+val areas =
+    listOf(
+        "The Strip",
+        "Chinatown / Spring Mountain Corridor",
+        "Arts District",
+        "Downtown",
+        "Summerlin",
+        "Henderson",
+        "North Las Vegas",
+        "Las Vegas area",
+        "Outside Las Vegas",
+    )
+
+data class Place(
+    val id: String,
+    val name: String,
+    val address: String,
+    val type: String,
+    val area: String,
+    val meters: Float,
+)
+
+fun category(label: String) =
+    when {
+        Regex("coffee|café|cafe|tea bar", RegexOption.IGNORE_CASE).containsMatchIn(label) -> "Café"
+        Regex(
+                "restaurant|kitchen|grill|pizza|burger|taco|diner|steakhouse",
+                RegexOption.IGNORE_CASE,
+            )
+            .containsMatchIn(label) -> "Restaurant"
+        Regex("hotel|inn\\b|resort|casino", RegexOption.IGNORE_CASE).containsMatchIn(label) ->
+            "Hotel & lounge"
+        Regex("market|store|grocery", RegexOption.IGNORE_CASE).containsMatchIn(label) -> "Store"
+        else -> "Public restroom"
+    }
+
+fun summary(stars: Int, notes: String, tags: List<String> = emptyList()): String {
+    val text = (tags + notes.trim()).filter { it.isNotEmpty() }.joinToString(" · ")
+    return if (text.length >= 10) text
+    else listOf("Cleanliness: $stars/5", text).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+class Draft(initial: JSONObject? = null, camera: Boolean = false, display: String = "Guest") {
+    val id = UUID.randomUUID().toString()
+    val receipt = UUID.randomUUID().toString()
+    var startCamera by mutableStateOf(camera)
+    var venue by mutableStateOf(initial?.s("id").orEmpty())
+    var property by mutableStateOf("")
+    var address by mutableStateOf("")
+    var type by mutableStateOf("Public restroom")
+    var area by mutableStateOf("Las Vegas area")
+    var access by mutableStateOf("Public access")
+    var room by mutableStateOf("")
+    var location by mutableStateOf("")
+    var gender by mutableStateOf("Not specified")
+    var name by mutableStateOf(display)
+    var notes by mutableStateOf("")
+    var rating by mutableIntStateOf(0)
+    var tags by mutableStateOf(emptyList<String>())
+    var images by mutableStateOf(emptyList<ByteArray>())
+    var consent by mutableStateOf(false)
+    var options by mutableStateOf(emptyList<Place>())
+    var visited by mutableStateOf(LocalDate.now(ZoneId.of("America/Los_Angeles")))
+    val blank
+        get() = venue.isEmpty() && property.isBlank() && address.isBlank() && !consent
+
+    val text
+        get() = summary(rating, notes, tags)
+
+    fun select(p: Place, automatic: Boolean = false) {
+        if (automatic && !blank) return
+        if (venue != p.id) room = ""
+        venue = p.id
+        property = p.name
+        address = p.address
+        if (!automatic || type == "Public restroom") type = p.type
+        if (!automatic || area == "Las Vegas area") area = p.area
+        consent = false
+    }
+
+    val issue
+        get() =
+            when {
+                venue.isEmpty() &&
+                    (property.trim().length !in 2..120 || address.trim().length !in 8..250) ->
+                    "Enter a business name and full address or select a place."
+                venue.isEmpty() && type.trim().length !in 2..60 -> "Check the business category."
+                rating !in 1..5 -> "Select a cleanliness rating."
+                room.isEmpty() && location.trim().length !in 2..120 ->
+                    "Choose a bathroom or describe where it is."
+                name.trim().length !in 2..50 -> "Use a display name of 2–50 characters."
+                text.length > 1500 -> "Shorten your review to 1,500 characters."
+                images.size > 5 -> "Keep up to five photos."
+                else -> null
+            }
+
+    fun submission(): JSONObject {
+        require(issue == null && consent)
+        return json(
+            "id" to id,
+            "name" to name.trim(),
+            "rating" to rating,
+            "body" to text,
+            "visited" to visited.toString(),
+            "consent" to true,
+            "website" to "",
+            "venueId" to venue.ifBlank { null },
+            "bathroomId" to room.ifBlank { null },
+            "venue" to
+                if (venue.isEmpty())
+                    json(
+                        "name" to property.trim(),
+                        "address" to address.trim(),
+                        "area" to area,
+                        "type" to type,
+                        "access" to access,
+                        "tags" to JSONArray(),
+                        "latitude" to null,
+                        "longitude" to null,
+                        "locationSource" to "manual",
+                    )
+                else null,
+            "bathroom" to
+                if (room.isEmpty()) json("location" to location.trim(), "gender" to gender)
+                else null,
+        )
+    }
+}
+
+@Composable
+fun Rating(value: Int, update: (Int) -> Unit) {
+    Heading("Cleanliness")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (n in 1..5) Button(
+            { update(n) },
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(0.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = if (n <= value) Lime else Paper,
+                    contentColor = Pine,
+                ),
+        ) {
+            Text(n.toString())
+        }
+    }
+    Hint(
+        listOf(
+            "Choose a rating",
+            "Needs attention",
+            "Could be cleaner",
+            "Mostly clean",
+            "Very clean",
+            "Spotless",
+        )[value]
+    )
+}
+
+@Composable
+fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
+    val ctx = LocalContext.current
+    val venues = store.feed.rows("venues")
+    val v = venues.find { it.s("id") == d.venue }
+    val rooms = v?.rows("bathrooms").orEmpty()
+    Page {
+        val locate =
+            locationAction(store) { fix ->
+                val choices = nearby(ctx, store, fix)
+                d.options = choices
+                val best = choices.firstOrNull()
+                if (best != null && fix.accuracy <= 65 && best.meters <= maxOf(35f, fix.accuracy))
+                    d.select(best, true)
+                if (best == null)
+                    store.notice = "No close match. Select a place or enter it manually."
+            }
+        Panel {
+            Heading("Photos · ${d.images.size} of 5")
+            Photos(
+                store,
+                d.images,
+                onChange = { d.images = it },
+                onCapture = { if (d.blank) locate() },
+                auto = d.startCamera,
+                onStarted = { d.startCamera = false },
+            )
+            Hint(
+                "Empty restrooms only. Check mirrors. No people or private information. Camera can suggest a place with your permission."
+            )
+        }
+        Panel {
+            Heading("Place")
+            if (d.blank) TextButton(locate) { Text("Find nearby businesses") }
+            if (d.options.isNotEmpty()) {
+                Hint("Check the suggested place. Businesses can share an address.")
+                Choice(
+                    "Nearby",
+                    "Choose a match",
+                    d.options.map { it.name + " · " + it.address },
+                ) { value ->
+                    d.options
+                        .firstOrNull { it.name + " · " + it.address == value }
+                        ?.let { d.select(it) }
+                }
+            }
+            val labels = venues.associateBy { it.s("name") + " · " + it.s("address") }
+            Choice(
+                "Property",
+                v?.s("name") ?: "Add a new place",
+                listOf("Add a new place") + labels.keys,
+            ) { value ->
+                val chosen = labels[value]
+                d.select(
+                    Place(
+                        chosen?.s("id").orEmpty(),
+                        "",
+                        "",
+                        "Public restroom",
+                        "Las Vegas area",
+                        0f,
+                    )
+                )
+            }
+            if (v != null) Text(v.s("address"))
+            else {
+                Field("Business name", d.property) { d.property = it }
+                Field("Street address, city and state", d.address, 3) { d.address = it }
+                Field("Category", d.type) { d.type = it }
+                Choice("Area", d.area, areas) { d.area = it }
+                Choice("Access", d.access, listOf("Public access", "Customers only", "Ask staff")) {
+                    d.access = it
+                }
+            }
+        }
+        Panel {
+            Rating(d.rating) { d.rating = it }
+            listOf(
+                    "Well stocked",
+                    "Easy to find",
+                    "No soap",
+                    "Long line",
+                    "No paper",
+                    "Needs cleaning",
+                )
+                .chunked(2)
+                .forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        pair.forEach { tag ->
+                            FilterChip(
+                                tag in d.tags,
+                                { d.tags = if (tag in d.tags) d.tags - tag else d.tags + tag },
+                                { Text(tag) },
+                                Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            Field("Optional comment", d.notes, 5) { d.notes = it }
+        }
+        Panel {
+            Heading("Bathroom")
+            val labels = rooms.associateBy { it.s("location") + " · " + it.s("gender") }
+            if (rooms.isNotEmpty())
+                Choice(
+                    "Bathroom",
+                    labels.entries.find { it.value.s("id") == d.room }?.key ?: "Add a bathroom",
+                    listOf("Add a bathroom") + labels.keys,
+                ) {
+                    d.room = labels[it]?.s("id").orEmpty()
+                }
+            if (d.room.isEmpty()) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf("Lobby", "Main floor", "Near entrance", "Upstairs", "Downstairs")
+                        .forEach { label ->
+                            FilterChip(d.location == label, { d.location = label }, { Text(label) })
+                        }
+                }
+                Field("Where inside?", d.location) { d.location = it }
+                Choice(
+                    "Type",
+                    d.gender,
+                    listOf("Men’s", "Women’s", "Unisex", "Family", "Not specified"),
+                ) {
+                    d.gender = it
+                }
+            }
+        }
+        Panel {
+            Field("Public display name", d.name) { d.name = it }
+            TextButton({
+                val day = d.visited
+                android.app
+                    .DatePickerDialog(
+                        ctx,
+                        { _, y, m, i -> d.visited = LocalDate.of(y, m + 1, i) },
+                        day.year,
+                        day.monthValue - 1,
+                        day.dayOfMonth,
+                    )
+                    .apply {
+                        datePicker.maxDate =
+                            LocalDate.now(ZoneId.of("America/Los_Angeles"))
+                                .atStartOfDay(ZoneId.systemDefault())
+                                .toInstant()
+                                .toEpochMilli()
+                    }
+                    .show()
+            }) {
+                Text("Visited · " + d.visited)
+            }
+            if (d.rating > 0) Text(d.text)
+            Hint(
+                if (store.user == null) "Guest review · You can’t edit it later."
+                else "Linked to your PEEVUE account"
+            )
+            Check(
+                "I visited this bathroom, confirmed the address and agree to publish my name, review, photos and venue after moderation.",
+                d.consent,
+            ) {
+                d.consent = it
+            }
+            d.issue?.let { Hint(it) }
+            Action("Submit for review", d.consent && d.issue == null && !store.busy) {
+                store.run {
+                    val body = multipart("submission", d.submission(), d.images, d.receipt)
+                    val result = store.api.call("/api/reviews", body, store.user)
+                    if (
+                        result.s("id") != d.id ||
+                            result.s("status") !in listOf("pending", "received")
+                    )
+                        throw Problem("Receipt not confirmed. Retry this draft.")
+                    done()
+                }
+            }
+        }
+    }
+}

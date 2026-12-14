@@ -1,0 +1,559 @@
+package com.peevue.android
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.*
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.*
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import java.io.IOException
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+
+val Pine = Color(0xff104b39)
+val Lime = Color(0xffdeef86)
+val Paper = Color(0xfff4f7ef)
+val Muted = Color(0xff50685f)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        enableEdgeToEdge()
+        Configuration.getInstance().apply {
+            userAgentValue = "PEEVUE Android/1.0 (https://peevue.com)"
+            osmdroidBasePath = java.io.File(cacheDir, "maps")
+            osmdroidTileCache = java.io.File(osmdroidBasePath, "tiles")
+        }
+        setContent {
+            MaterialTheme(
+                colorScheme =
+                    lightColorScheme(
+                        primary = Pine,
+                        secondary = Pine,
+                        background = Paper,
+                        surface = Color.White,
+                        onSurface = Pine,
+                        onBackground = Pine,
+                        primaryContainer = Lime,
+                    )
+            ) {
+                App(viewModel())
+            }
+        }
+    }
+}
+
+fun Context.open(url: String) {
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(this, "No app can open this link.", 0).show()
+    }
+}
+
+@Composable
+fun Picture(model: Any, desc: String, modifier: Modifier) {
+    val source = if (model is String && model.startsWith("/")) SITE + model else model
+    AsyncImage(
+        source,
+        desc,
+        modifier.clip(RoundedCornerShape(14.dp)).background(Paper),
+        contentScale = ContentScale.Crop,
+        error = painterResource(R.drawable.seat),
+    )
+}
+
+@Composable
+fun Heading(text: String) {
+    Text(text, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Pine)
+}
+
+@Composable
+fun Hint(text: String) {
+    Text(text, fontSize = 14.sp, color = Muted, lineHeight = 19.sp)
+}
+
+@Composable
+fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun Page(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun Field(label: String, text: String, lines: Int = 1, update: (String) -> Unit) {
+    OutlinedTextField(
+        text,
+        update,
+        Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = lines == 1,
+        maxLines = lines,
+        shape = RoundedCornerShape(14.dp),
+    )
+}
+
+@Composable
+fun Action(label: String, enabled: Boolean = true, action: () -> Unit) {
+    Button(action, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) {
+        Text(label, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun Check(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!value) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(value, onChange)
+        Text(label, fontSize = 15.sp)
+    }
+}
+
+@Composable
+fun Choice(label: String, selected: String, items: List<String>, choose: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            { open = true },
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Text("$label · $selected", Modifier.weight(1f))
+            Icon(Icons.Default.ArrowDropDown, null)
+        }
+        DropdownMenu(open, { open = false }, Modifier.heightIn(max = 340.dp)) {
+            items.forEach { value ->
+                DropdownMenuItem(
+                    { Text(value) },
+                    {
+                        choose(value)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun App(store: Store) {
+    var route by rememberSaveable { mutableStateOf("Explore") }
+    var origin by rememberSaveable { mutableStateOf("Explore") }
+    var id by rememberSaveable { mutableStateOf("") }
+    var discard by rememberSaveable { mutableStateOf(false) }
+    val owner = LocalLifecycleOwner.current
+    val snack = remember { SnackbarHostState() }
+    val venue = store.feed.rows("venues").find { it.s("id") == id }
+    fun navigate(next: String) {
+        route = next
+    }
+    fun back() {
+        if (store.busy) return
+        route =
+            when (route) {
+                "Review" -> {
+                    discard = true
+                    return
+                }
+                "My reviews",
+                "Messages",
+                "Profile" -> "Account"
+                else -> "Explore"
+            }
+    }
+    fun compose(v: JSONObject?, camera: Boolean) {
+        store.draft = Draft(v, camera, store.profileName)
+        origin = route
+        route = "Review"
+    }
+    BackHandler(route != "Explore") { back() }
+    LaunchedEffect(store.notice) {
+        val msg = store.notice ?: return@LaunchedEffect
+        snack.showSnackbar(msg)
+        if (store.notice == msg) store.notice = null
+    }
+    LaunchedEffect(owner, store.user) {
+        if (store.user != null)
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    try {
+                        store.refreshMail()
+                    } catch (_: IOException) {}
+                    delay(30000)
+                }
+            }
+    }
+    if (discard)
+        AlertDialog(
+            onDismissRequest = { discard = false },
+            title = { Text("Discard this review?") },
+            text = { Text("The photos and text in your draft will be lost.") },
+            confirmButton = {
+                TextButton({
+                    store.draft = null
+                    discard = false
+                    route = origin
+                }) {
+                    Text("Discard")
+                }
+            },
+            dismissButton = { TextButton({ discard = false }) { Text("Keep editing") } },
+        )
+    Scaffold(
+        modifier = Modifier.imePadding(),
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (route == "Explore") {
+                        Image(painterResource(R.drawable.seat), null, Modifier.size(38.dp))
+                        Text(
+                            "peevue.",
+                            fontSize = 29.sp,
+                            letterSpacing = (-1).sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        BadgedBox(
+                            badge = {
+                                if (store.unread.isNotEmpty())
+                                    Badge { Text(store.unread.size.toString()) }
+                            }
+                        ) {
+                            IconButton({ route = "Account" }) {
+                                Icon(
+                                    Icons.Default.AccountCircle,
+                                    "Account and messages",
+                                    Modifier.size(31.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        IconButton({ back() }) { Icon(Icons.Default.ArrowBack, "Back") }
+                        Heading(route)
+                    }
+                }
+                if (store.busy || store.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        bottomBar = {
+            if (route == "Explore" && store.feed.optBoolean("contributionsEnabled")) {
+                Row(
+                    Modifier.navigationBarsPadding().fillMaxWidth().padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Button({ compose(null, true) }, Modifier.weight(1.5f).heightIn(min = 50.dp)) {
+                        Text("Take a photo", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        { compose(null, false) },
+                        Modifier.weight(1f).heightIn(min = 50.dp),
+                        colors =
+                            ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Pine),
+                    ) {
+                        Text("Review", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+    ) { insets ->
+        Box(Modifier.padding(insets).fillMaxSize()) {
+            when (route) {
+                "Explore" ->
+                    Explore(store) {
+                        id = it
+                        route = "Place"
+                    }
+                "Place" ->
+                    if (venue != null) Details(store, venue) { compose(venue, false) }
+                    else TextButton({ back() }) { Text("Return to Explore") }
+                "Review" ->
+                    store.draft?.let {
+                        ComposeReview(store, it) {
+                            store.draft = null
+                            route = "Explore"
+                            store.notice = "Received. Your review will appear after moderation."
+                        }
+                    } ?: LaunchedEffect(Unit) { route = "Explore" }
+                "Account" -> AccountPage(store, ::navigate)
+                else ->
+                    if (store.user == null) LaunchedEffect(Unit) { route = "Account" }
+                    else
+                        when (route) {
+                            "My reviews" -> History(store)
+                            "Profile" -> Profile(store)
+                            "Messages" -> Inbox(store)
+                            else -> LaunchedEffect(route) { route = "Explore" }
+                        }
+            }
+        }
+    }
+}
+
+@Composable
+fun Explore(store: Store, select: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var favorites by rememberSaveable { mutableStateOf(false) }
+    var map by rememberSaveable { mutableStateOf(false) }
+    val pos = store.position
+    fun meters(v: JSONObject) =
+        pos?.let { distance(it, v.optDouble("latitude"), v.optDouble("longitude")) }
+            ?: Float.MAX_VALUE
+    val venues =
+        store.feed
+            .rows("venues")
+            .filter { v ->
+                (!favorites || v.s("id") in store.saved) &&
+                    listOf("name", "address", "area", "type").any {
+                        v.s(it).contains(query.trim(), true)
+                    }
+            }
+            .sortedBy { meters(it) }
+    Column(Modifier.padding(horizontal = 15.dp)) {
+        val locate =
+            locationAction(store) {
+                store.position = it
+                map = false
+            }
+        Field("Search places or neighborhoods", query) { query = it }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(
+                pos != null,
+                { if (pos == null) locate() else store.position = null },
+                { Text("Near me") },
+            )
+            FilterChip(favorites, { favorites = !favorites }, { Text("Saved") })
+            FilterChip(map, { map = !map }, { Text(if (map) "List" else "Map") })
+            IconButton({ store.reload() }) { Icon(Icons.Default.Refresh, "Refresh") }
+        }
+        if (store.loadFailed)
+            TextButton({ store.reload() }) { Text("Couldn’t refresh. Tap to retry.") }
+        Heading(
+            (if (favorites) "Saved" else if (pos != null) "Nearest" else "Explore") +
+                "  ·  " +
+                venues.size
+        )
+        Spacer(Modifier.height(10.dp))
+        if (venues.isEmpty() && !store.loading)
+            Hint(
+                if (favorites) "Save a place with the heart on its detail page."
+                else "No matching places. Try another search."
+            )
+        else if (map) MapPanel(venues, select)
+        else
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(venues, key = { it.s("id") }) { v ->
+                    val photo =
+                        store.visible(v.s("id")).firstNotNullOfOrNull {
+                            it.strings("photos").firstOrNull()
+                        }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(Color.White, RoundedCornerShape(20.dp))
+                            .clickable { select(v.s("id")) }
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Picture(photo ?: R.drawable.seat, v.s("name"), Modifier.size(86.dp))
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                v.s("area").uppercase(),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Muted,
+                            )
+                            Text(v.s("name"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Hint(
+                                v.s("access") +
+                                    if (meters(v) < Float.MAX_VALUE) " · ${meters(v).toInt()} m"
+                                    else ""
+                            )
+                            Text(
+                                "★ " +
+                                    String.format("%.1f", v.optDouble("score")) +
+                                    "  ·  " +
+                                    v.s("count") +
+                                    " reviews",
+                                Modifier.background(Lime, CircleShape)
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+            }
+    }
+}
+
+@Composable
+fun MapPanel(venues: List<JSONObject>, select: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val located =
+        venues.filter {
+            it.optDouble("latitude").isFinite() && it.optDouble("longitude").isFinite()
+        }
+    if (located.isEmpty()) {
+        Hint("These places have no map coordinates.")
+        return
+    }
+    val view = remember {
+        MapView(ctx).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+        }
+    }
+    DisposableEffect(view) {
+        view.onResume()
+        onDispose {
+            view.onPause()
+            view.onDetach()
+        }
+    }
+    LaunchedEffect(located.map { it.s("id") }) {
+        view.overlays.clear()
+        val points =
+            located.map { v ->
+                val point = GeoPoint(v.getDouble("latitude"), v.getDouble("longitude"))
+                view.overlays.add(
+                    Marker(view).apply {
+                        position = point
+                        title = v.s("name")
+                        setOnMarkerClickListener { _, _ ->
+                            select(v.s("id"))
+                            true
+                        }
+                    }
+                )
+                point
+            }
+        view.post {
+            if (points.size == 1) {
+                view.controller.setZoom(17.0)
+                view.controller.setCenter(points.first())
+            } else
+                view.zoomToBoundingBox(
+                    org.osmdroid.util.BoundingBox.fromGeoPoints(points),
+                    false,
+                    64,
+                )
+            view.invalidate()
+        }
+    }
+    Column {
+        AndroidView({ view }, Modifier.weight(1f).fillMaxWidth())
+        TextButton({ ctx.open("https://www.openstreetmap.org/copyright") }) {
+            Text("© OpenStreetMap contributors")
+        }
+    }
+}
+
+@Composable
+fun Details(store: Store, v: JSONObject, review: () -> Unit) {
+    val ctx = LocalContext.current
+    val id = v.s("id")
+    Page {
+        Heading(v.s("name"))
+        Hint(v.s("type") + " · " + v.s("access"))
+        Text(v.s("address"))
+        Row {
+            TextButton({ store.toggle(id) }) {
+                Text(if (id in store.saved) "♥ Saved" else "♡ Save")
+            }
+            TextButton({
+                ctx.open(
+                    "https://www.google.com/maps/dir/?api=1&destination=" +
+                        Uri.encode(v.s("address"))
+                )
+            }) {
+                Text("Directions")
+            }
+            TextButton({ ctx.open("$SITE/bathrooms/$id") }) { Text("Website") }
+        }
+        if (store.feed.optBoolean("contributionsEnabled"))
+            Action("Review this place", action = review)
+        store.visible(id).forEach { r ->
+            Panel {
+                Text(r.s("name") + "  ·  ★ " + r.s("rating") + "/5", fontWeight = FontWeight.Bold)
+                Hint(
+                    r.s("visited") +
+                        "   " +
+                        v.rows("bathrooms")
+                            .find { it.s("id") == r.s("bathroomId") }
+                            ?.s("location")
+                            .orEmpty()
+                )
+                Text(r.s("body"))
+                r.strings("photos").forEach {
+                    Picture(it, "Review photo", Modifier.fillMaxWidth().height(235.dp))
+                }
+                Row {
+                    TextButton({ store.local("hidden", store.hidden + r.s("id")) }) { Text("Hide") }
+                    if (r.s("profileId").isNotBlank())
+                        TextButton({ store.local("muted", store.muted + r.s("profileId")) }) {
+                            Text("Hide author")
+                        }
+                    TextButton({
+                        ctx.open(
+                            "mailto:kaitehtao@gmail.com?subject=" +
+                                Uri.encode("PEEVUE report " + r.s("id"))
+                        )
+                    }) {
+                        Text("Report")
+                    }
+                }
+            }
+        }
+    }
+}
