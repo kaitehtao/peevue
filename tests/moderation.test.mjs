@@ -64,6 +64,22 @@ test("mail is opt-in, bounded, deduplicated and does not contain submission data
   assert.equal(await sendQueueAlert(settings,transport,1),"accepted");
   await sendQueueAlert(settings,transport,3000);
   assert.equal(calls[0].opts.headers["Idempotency-Key"],calls[1].opts.headers["Idempotency-Key"]);
-  assert.deepEqual(Object.keys(JSON.parse(calls[0].opts.body)),["from","to","subject","text"]);
+  assert.deepEqual(Object.keys(JSON.parse(calls[0].opts.body)[0]),["from","to","subject","text"]);
   assert.equal(await sendQueueAlert(settings,async()=>{throw Error("offline")}),"failed");
+});
+
+test("queue notices go to four separate envelopes without exposing the group",async()=>{
+  const emails=["a","b","c","d"].map(n=>n+"@example.test");
+  const config={PEEVUE_ALERT_FROM:"sender@example.test",PEEVUE_ALERT_RESEND_KEY:"mock",PEEVUE_ALERT_TO:emails.concat("A@example.test").join(", ")};
+  let sent;
+  const delivery=async(url,opts)=>{sent={url,items:JSON.parse(opts.body)};return {ok:true}};
+  assert.equal(await sendQueueAlert(config,delivery),"accepted");
+  assert.equal(sent.url,"https://api.resend.com/emails/batch");
+  assert.deepEqual(sent.items.map(mail=>mail.to),emails.map(x=>[x]));
+  for(const mail of sent.items) assert.equal(emails.filter(x=>JSON.stringify(mail).includes(x)).length,1);
+  sent=null;
+  for(const invalid of ["oops", "a@example.test\nb@example.test", emails.concat("f@example.test").join(",")]){
+    assert.equal(await sendQueueAlert({...config,PEEVUE_ALERT_TO:invalid},delivery),"failed");
+    assert.equal(sent,null);
+  }
 });
