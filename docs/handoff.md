@@ -8,6 +8,8 @@ Before switching computers, push the intended commits and confirm the remote bra
 
 ## Project history and open work
 
+- December 14, 2026. The PEEVUE Supabase project is connected to kaitehtao/peevue through Project Settings → Integrations → GitHub. The working directory is the repository root. Deploy to production and automatic branching are off. Database migrations require a separate deployment. GitHub Actions still deploys website code from main to Cloudflare.
+
 - The community accounts, moderation and Google login work in feat/community-accounts was incorporated in 4f30c62. The runbook records Google sign-in verification. Preserve the existing Supabase project and Cloudflare Worker.
 - As of ef826b5, main includes member profiles, messaging, address lookup, driving routes and map results outside Las Vegas. Check newer commits before relying on this snapshot.
 - Confirm email delivery and submission, photo and moderation flows in a suitable test environment before marking them verified. See [community setup](community-setup.md) for release history and separate database migration steps.
