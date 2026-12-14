@@ -67,3 +67,9 @@ The Android app targets the features of iOS 1.0 (6). Android uses system address
 ## Google Play enrollment follow-up
 
 Lifetopia Corp organization access was confirmed on December 14. A fresh account details page shows Trader saved. Play Console disables Create app until the organization website and phone numbers are verified. The website request was initiated, but Google only confirms delivery if an owner is registered in Search Console. Check ownership and approval before requesting again. Phone verification is locked until the other tasks clear. The listing icon, feature graphic, two emulator screenshots and draft listing are packaged locally in ignored outputs/android/PEEVUE-Play-assets.zip. No Google Play app or release created, no live site change.
+
+## Play Console verification complete
+
+On December 14 Google Search Console verified the organization website using a single additional Cloudflare TXT record. Retain the record for ongoing verification. Play Console confirmed the website and both phone numbers, enabled Create app and reported com.peevue.android available.
+
+PEEVUE was created in the Lifetopia Corp Google Play account as a free en-US app. The authorized policy, Play App Signing terms and export declarations were saved. Production shows Inactive with only the United States targeted. No release was uploaded or submitted. Before release, review explicit community standards acceptance and in-app reporting of public reviews and authors. The current review report opens email. The signed files and Play assets remain local. No live PEEVUE deployment in this step.
