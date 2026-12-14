@@ -77,3 +77,11 @@ PEEVUE was created in the Lifetopia Corp Google Play account as a free en-US app
 ## Android 1.0 (2) production preparation
 
 Build 2 adds explicit community rules before posting reviews, profile edits or messages, and in-app reports for public reviews and authors and public profiles. The web service queues these reports in Cloudflare D1 and shows them to admins under Account. The Android privacy disclosure and reporting update are approved for both domains. Node 22.16 npm ci, typecheck, 36 tests including an isolated report queue, build, Android lint (0 errors), 5 unit and 2 emulator UI tests passed. Signed APK and AAB verified in ignored outputs/android/1.0-2. Public release requested for the existing US-only listing. Verify Play Console status before any additional release. Do not disclose reviewer credentials.
+
+## Android production submission, December 14, 2026
+
+GitHub Actions deployed 37915b9 on main. Both domains served the Android privacy notice and rejected empty reports with HTTP 400. The test did not create a production report.
+
+Google Play accepted the signed com.peevue.android 1.0 (2) bundle. The full US-only production rollout and listing were queued under Changes in review with quick checks running and managed publishing off. Check Publishing overview for any issues and verify public availability after approval before announcing. The US rating is Teen with Users Interact. Keep the dedicated reviewer login private. No Apple submission changes.
+
+Physical device testing remains pending. For the next release align the in-app support link with Play's support address and check availability of native debug symbols and any applicable obfuscation mapping. Google warned about both missing diagnostic files.
