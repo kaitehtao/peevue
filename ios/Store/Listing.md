@@ -50,3 +50,9 @@ Try PEEVUE’s iPhone camera, nearby restroom search and saved places. This beta
 Browsing, saving places and writing a guest review require no account. Tap Review to select a property or propose a new one. The camera requires physical hardware. Library is available without camera access. Reviews remain pending until a moderator approves them. A venue’s Review options menu includes reporting and hiding. Public member posts also offer local blocking. Account contains the restore controls, privacy policy and support contact.
 
 Build 3 supports optional email and password sign-in for existing website members. Account → Delete account requires a recent sign-in and explicit confirmation. The account is shared with peevue.com. Do not use a real account to test permanent deletion.
+
+## Build 6 reviewer walkthrough
+
+Tap Review or Take a photo. Allow location to suggest the place and category or enter details manually. Select a rating, any quick descriptions and a bathroom location. Comments are optional. See the public preview and discard the draft to avoid posting test content.
+
+Use the dedicated review login supplied privately through App Store Connect for Account → My profile, Messages and My reviews and photos. Both members must have public profiles and enable messaging. New messages show an in-app alert while PEEVUE is open. Conversation controls include Block and Report. Profile and review data are shared with peevue.com. Guest use remains available without sign-in.

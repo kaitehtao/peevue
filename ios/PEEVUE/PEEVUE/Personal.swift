@@ -38,6 +38,7 @@ enum Support {
 }
 
 struct MemberSettings: View {
+  @EnvironmentObject var inbox: Inbox
   var onDeleted: () -> Void
   @State private var confirming = false
   @State private var deleted = false
@@ -52,6 +53,13 @@ struct MemberSettings: View {
         Section {
           if let session = account.session {
             Label(session.user.email ?? "Signed in", systemImage: "person.crop.circle.fill")
+            NavigationLink("My profile") { MemberProfileView() }
+            NavigationLink {
+              InboxList()
+            } label: {
+              Label("Messages", systemImage: "bubble.left.and.bubble.right")
+            }.badge(inbox.unread.count)
+            NavigationLink("My reviews and photos") { ReviewHistory() }
             Button("Sign out") { account.signOut() }
             Button("Delete account", role: .destructive) { confirming = true }
               .confirmationDialog(

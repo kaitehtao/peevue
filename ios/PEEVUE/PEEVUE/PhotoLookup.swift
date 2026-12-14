@@ -8,6 +8,28 @@ struct NearbyPlace: Identifiable, Equatable {
   let address: String
   let distance: CLLocationDistance
   let venueID: String
+  var category: String? = nil
+  var outsideVegas = false
+  static func categoryFor(_ kind: MKPointOfInterestCategory?) -> String? {
+    switch kind {
+    case .restaurant: return "Restaurant"
+    case .cafe: return "Café"
+    case .hotel: return "Hotel & lounge"
+    case .school, .university: return "School"
+    case .store: return "Store"
+    case .airport: return "Airport"
+    case .gasStation: return "Gas station"
+    case .bakery: return "Bakery"
+    case .park: return "Park"
+    case .library: return "Library"
+    case .museum: return "Museum"
+    case .brewery: return "Brewery"
+    case .hospital: return "Hospital"
+    case .fitnessCenter: return "Gym"
+    case .stadium: return "Stadium"
+    default: return nil
+    }
+  }
   var id: String { name.lowercased() + "|" + address.lowercased() }
 
   static func ranked(_ candidates: [Self]) -> [Self] {
@@ -55,7 +77,10 @@ struct NearbyPlace: Identifiable, Equatable {
       separator: ", ")
     guard (8...250).contains(singleLine.utf16.count) else { return nil }
     return Self(
-      name: name, address: singleLine, distance: location.distance(from: origin), venueID: "")
+      name: name, address: singleLine, distance: location.distance(from: origin), venueID: "",
+      category: categoryFor(item.pointOfInterestCategory),
+      outsideVegas: location.distance(from: CLLocation(latitude: 36.17, longitude: -115.14)) > 50000
+    )
   }
 }
 
@@ -70,6 +95,12 @@ extension Draft {
     venueID = suggestion.venueID
     property = venueID.isEmpty ? suggestion.name : ""
     address = venueID.isEmpty ? suggestion.address : ""
+    if !automatic || category == "Public restroom" {
+      category = suggestion.category ?? "Public restroom"
+    }
+    if !automatic || area == "Las Vegas area" {
+      area = suggestion.outsideVegas ? "Outside Las Vegas" : "Las Vegas area"
+    }
     consent = false
   }
 }

@@ -86,8 +86,34 @@ struct Compose: View {
       Form {
         photos
         venueFields
-        bathroomFields
         reviewFields
+        bathroomFields
+        Section {
+          DisclosureGroup("Display name and visit date") {
+            TextField("Public display name", text: $draft.name)
+            DatePicker(
+              "Visited", selection: $draft.visited,
+              in: Date(timeIntervalSince1970: 946_713_600)...Date(), displayedComponents: .date
+            )
+            .environment(\.timeZone, TimeZone(identifier: "America/Los_Angeles")!)
+          }
+          Text("Posting as " + draft.name).font(.subheadline)
+          if draft.rating == 0 { Text("Choose a cleanliness rating.").font(.footnote) }
+          if draft.bathroomID.isEmpty && !draft.valid(draft.location, 2...120) {
+            Text("Choose or describe where the bathroom is.").font(.footnote)
+          }
+          if place == nil
+            && (!draft.valid(draft.property, 2...120) || !draft.valid(draft.address, 8...250))
+          {
+            Text("Select a place or enter its name and address.").font(.footnote)
+          }
+          if draft.rating > 0 {
+            Text(draft.reviewBody).font(.callout)
+            if draft.reviewBody.utf16.count > 1500 {
+              Text("Shorten the review to 1,500 characters.").foregroundStyle(.red)
+            }
+          }
+        }
         Section {
           Toggle(
             "I visited this bathroom, verified the address and agree to publish my name, review, photos and the venue location after moderation.",
@@ -152,6 +178,16 @@ struct Compose: View {
         }.ignoresSafeArea()
       }
       .task {
+        if account.session != nil {
+          Task {
+            if let result: ProfileResponse = try? await account.fetchMember(.profile),
+              let name = result.profile?.display_name, draft.name == "Guest", !draft.consent,
+              !sending
+            {
+              draft.name = name
+            }
+          }
+        }
         if cameraFirst && !began {
           began = true
           await takePhoto()
@@ -273,17 +309,19 @@ struct Compose: View {
       } else {
         TextField("Property name", text: $draft.property)
         TextField("Full street address, city and state", text: $draft.address, axis: .vertical)
-        Picker("Area", selection: $draft.area) {
-          ForEach(
-            [
-              "The Strip", "Chinatown / Spring Mountain Corridor", "Arts District", "Downtown",
-              "Summerlin", "Henderson", "North Las Vegas", "Las Vegas area", "Outside Las Vegas",
-            ], id: \.self
-          ) { Text($0) }
-        }
-        TextField("Category", text: $draft.category)
-        Picker("Access", selection: $draft.access) {
-          ForEach(["Public access", "Customers only", "Ask staff"], id: \.self) { Text($0) }
+        DisclosureGroup(draft.category + " · " + draft.access + " · " + draft.area) {
+          Picker("Area", selection: $draft.area) {
+            ForEach(
+              [
+                "The Strip", "Chinatown / Spring Mountain Corridor", "Arts District", "Downtown",
+                "Summerlin", "Henderson", "North Las Vegas", "Las Vegas area", "Outside Las Vegas",
+              ], id: \.self
+            ) { Text($0) }
+          }
+          TextField("Category", text: $draft.category)
+          Picker("Access", selection: $draft.access) {
+            ForEach(["Public access", "Customers only", "Ask staff"], id: \.self) { Text($0) }
+          }
         }
       }
     }
@@ -298,6 +336,14 @@ struct Compose: View {
         }.pickerStyle(.navigationLink)
       }
       if draft.bathroomID.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack {
+            ForEach(["Lobby", "Main floor", "Near entrance", "Upstairs", "Downstairs"], id: \.self)
+            { label in
+              Button(label) { draft.location = label }.buttonStyle(.bordered).tint(.pine)
+            }
+          }
+        }
         TextField("Where inside? e.g. by the lobby", text: $draft.location)
         Picker("Type", selection: $draft.gender) {
           ForEach(["Men’s", "Women’s", "Unisex", "Family", "Not specified"], id: \.self) {
@@ -326,14 +372,27 @@ struct Compose: View {
         }
         Text(labels[draft.rating]).font(.subheadline.bold())
       }
-      TextField("Your review (10–1,500 characters)", text: $draft.notes, axis: .vertical).lineLimit(
-        3...8)
-      TextField("Public display name", text: $draft.name)
-      DatePicker(
-        "Visited", selection: $draft.visited, in: Date(timeIntervalSince1970: 946_713_600)...Date(),
-        displayedComponents: .date
-      )
-      .environment(\.timeZone, TimeZone(identifier: "America/Los_Angeles")!)
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 128))], spacing: 8) {
+        ForEach(
+          ["Well stocked", "Easy to find", "No soap", "Long line", "No paper", "Needs cleaning"],
+          id: \.self
+        ) { tag in
+          let selected = draft.highlights.contains(tag)
+          Button {
+            if selected {
+              draft.highlights.removeAll { $0 == tag }
+            } else {
+              draft.highlights.append(tag)
+            }
+          } label: {
+            Text((selected ? "✓ " : "") + tag).font(.subheadline.weight(.medium)).frame(
+              maxWidth: .infinity, minHeight: 40
+            )
+            .background(selected ? Color.lime : Color.paper, in: Capsule())
+          }.buttonStyle(.borderless).accessibilityAddTraits(selected ? .isSelected : [])
+        }
+      }
+      TextField("Optional comment", text: $draft.notes, axis: .vertical).lineLimit(1...6)
     }
   }
   private func takePhoto() async {

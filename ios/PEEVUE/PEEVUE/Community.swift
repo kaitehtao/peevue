@@ -47,6 +47,15 @@ struct Draft {
   var name = "Guest"
   var rating = 0
   var notes = ""
+  var highlights = [String]()
+  static func summary(rating: Int, notes: String, highlights: [String] = []) -> String {
+    let comment = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    let text = (highlights + [comment]).filter { !$0.isEmpty }.joined(separator: " · ")
+    if text.utf16.count >= 10 { return text }
+    return ["Cleanliness: " + String(rating) + "/5", text].filter { !$0.isEmpty }.joined(
+      separator: " · ")
+  }
+  var reviewBody: String { Self.summary(rating: rating, notes: notes, highlights: highlights) }
   var visited = Date()
   var consent = false
   var photos: [Data] = []
@@ -59,7 +68,7 @@ struct Draft {
       ? valid(property, 2...120) && valid(address, 8...250) && valid(category, 2...60)
         && bathroomID.isEmpty : true)
       && (!bathroomID.isEmpty || valid(location, 2...120))
-      && (1...5).contains(rating) && valid(name, 2...50) && valid(notes, 10...1500)
+      && (1...5).contains(rating) && valid(name, 2...50) && valid(reviewBody, 10...1500)
       && consent && photos.count <= 5 && photos.allSatisfy { $0.count <= 2_097_152 }
   }
   func submission() throws -> Data {
@@ -69,7 +78,7 @@ struct Draft {
     date.timeZone = TimeZone(identifier: "America/Los_Angeles")
     date.dateFormat = "yyyy-MM-dd"
     var json: [String: Any] = [
-      "id": id, "name": name, "rating": rating, "body": notes,
+      "id": id, "name": name, "rating": rating, "body": reviewBody,
       "visited": date.string(from: visited), "consent": consent, "website": "",
       "venueId": NSNull(), "venue": NSNull(), "bathroomId": NSNull(), "bathroom": NSNull(),
     ]

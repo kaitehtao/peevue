@@ -13,7 +13,9 @@ for (let i = 0; i < lines.length; i += 2) {
     body: Buffer.from(lines[i + 1], "base64"),
   });
   const values = await request.formData();
-  submissionSchema.parse(JSON.parse(values.get("submission")));
+  const parsed = submissionSchema.parse(JSON.parse(values.get("submission")));
+  if (i === 2) assert.equal(parsed.body, "Cleanliness: 4/5");
+  if (i === 4) assert.equal(parsed.body, "Cleanliness: 4/5 · No soap");
   assert.match(values.get("receipt"), /^[0-9a-f-]{36}$/i);
   const photo = values.get("photos");
   assert.equal(photo.type, "image/jpeg");

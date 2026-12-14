@@ -91,6 +91,7 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
       googleEnabled = appleEnabled && flags["google"] == true
     } catch { self.error = "Couldn’t check sign-in options. Please retry." }
   }
+  private var refreshTask: Task<Void, Error>?
   private func exchange(_ grant: String, _ payload: [String: String]) async throws {
     guard let key else { throw API.Failure("Please reconnect and retry sign-in.") }
     var request = URLRequest(
@@ -106,6 +107,12 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
       throw API.Failure("PEEVUE couldn’t verify this session. Sign in again.")
     }
     let next = try JSONDecoder().decode(Session.self, from: data)
+    if grant == "refresh_token" {
+      try Task.checkCancellation()
+      guard let previous = session, previous.user.id == next.user.id,
+        previous.refresh_token == payload["refresh_token"]
+      else { throw CancellationError() }
+    }
     var record = item
     record[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     record[kSecValueData as String] = try JSONEncoder().encode(next)
@@ -118,10 +125,20 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
   func token() async throws -> String? {
     guard let current = session else { return nil }
     if current.expires_at < Date.now.timeIntervalSince1970 + 90 {
-      if key == nil { await configure() }
-      try await exchange("refresh_token", ["refresh_token": current.refresh_token])
+      if let refreshTask {
+        try await refreshTask.value
+      } else {
+        let task = Task {
+          if key == nil { await configure() }
+          try Task.checkCancellation()
+          try await exchange("refresh_token", ["refresh_token": current.refresh_token])
+        }
+        refreshTask = task
+        defer { refreshTask = nil }
+        try await task.value
+      }
     }
-    guard let bearer = session?.access_token else {
+    guard session?.user.id == current.user.id, let bearer = session?.access_token else {
       throw API.Failure("Sign in again before submitting.")
     }
     return bearer
@@ -180,6 +197,7 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
   }
 
   func signOut() {
+    refreshTask?.cancel()
     let current = session
     SecItemDelete(item as CFDictionary)
     session = nil

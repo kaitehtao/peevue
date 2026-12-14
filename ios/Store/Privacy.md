@@ -32,3 +32,7 @@ Favorites and hidden items apply to this iPhone. Blocking a public profile filte
 - Verify the shared deletion flow with an isolated account. Build 3 supports in-app deletion and email sign-in. Add provider revocation before enabling Sign in with Apple.
 - Verify the reporting inbox, response coverage, blocking semantics, safety rules and timely moderation. Complete the user-generated content and age-rating questions with the account holder.
 - Review Apple’s [privacy definitions](https://developer.apple.com/app-store/app-privacy-details/), [account deletion guidance](https://developer.apple.com/support/offering-account-deletion-in-your-app/) and [review guidelines](https://developer.apple.com/app-store/review/guidelines/).
+
+## Build 6 changes
+
+Disclose Emails or Text Messages for private member conversations, linked to identity for app functionality without tracking. Existing name, user ID, photo, email, support and user content disclosures also cover member profiles, avatars and reports. Check Messaging and Chat in the age rating questionnaire. Public profiles and direct messaging both require opt-in. Do not put review credentials in the repository.

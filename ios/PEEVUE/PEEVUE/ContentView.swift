@@ -44,6 +44,8 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
 }
 
 struct ContentView: View {
+  @EnvironmentObject var account: Account
+  @StateObject private var inbox = Inbox()
   @EnvironmentObject var personal: Personal
   @State private var settings = false
   @State private var favorites = false
@@ -102,6 +104,13 @@ struct ContentView: View {
             Button("Account", systemImage: "person.crop.circle") { settings = true }.labelStyle(
               .iconOnly
             ).font(.title).frame(width: 44, height: 44)
+              .overlay(alignment: .topTrailing) {
+                if !inbox.unread.isEmpty {
+                  Text(String(inbox.unread.count)).font(.caption2.bold()).padding(4)
+                    .foregroundStyle(.white).background(Color.red, in: Circle()).allowsHitTesting(
+                      false)
+                }
+              }
           }
           HStack {
             Image(systemName: "magnifyingglass")
@@ -213,6 +222,29 @@ struct ContentView: View {
       }
     }
     .foregroundStyle(Color.pine).tint(.pine).preferredColorScheme(.light)
+    .overlay(alignment: .top) {
+      if inbox.banner && !inbox.unread.isEmpty {
+        Button {
+          inbox.banner = false
+          settings = true
+        } label: {
+          Label("New message · Open account", systemImage: "bubble.left.fill").padding().background(
+            Color.pine, in: Capsule()
+          ).foregroundStyle(.white)
+        }.task {
+          try? await Task.sleep(for: .seconds(5))
+          inbox.banner = false
+        }
+      }
+    }
+    .onChange(of: account.session?.user.id) { _, _ in inbox.reset() }
+    .task(id: phase == .active ? account.session?.user.id : nil) {
+      guard phase == .active, account.session != nil else { return }
+      while !Task.isCancelled {
+        await inbox.refresh(account)
+        do { try await Task.sleep(for: .seconds(30)) } catch { return }
+      }
+    }
     .task { await refresh() }
     .onChange(of: phase) { _, next in if next == .active && !composing { Task { await refresh() } }
     }
@@ -222,7 +254,7 @@ struct ContentView: View {
         feed = nil
         favorites = false
         Task { await refresh() }
-      }
+      }.environmentObject(inbox)
     }
     .sheet(isPresented: $composing) {
       Compose(venues: venues, initial: startVenue, cameraFirst: cameraFirst) { receipt = true }
