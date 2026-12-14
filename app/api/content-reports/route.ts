@@ -5,7 +5,10 @@ import { ApiError, boundedBody, failure, ipQuota, json, sameOrigin, service } fr
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
-    const { kind, target, reason } = reportInput.parse(await (await boundedBody(request, 1024)).json());
+    const body = await boundedBody(request, 1024);
+    const input = reportInput.safeParse(await body.json().catch(() => null));
+    if (!input.success) throw new ApiError(400, "Choose a public item and a valid report reason.");
+    const { kind, target, reason } = input.data;
     await ipQuota(request, "content-report", 20, 3600);
     const db = service();
     const { data, error } = kind === "review"
