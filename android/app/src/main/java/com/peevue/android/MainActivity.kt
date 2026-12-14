@@ -44,8 +44,8 @@ val Paper = Color(0xfff4f7ef)
 val Muted = Color(0xff50685f)
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Configuration.getInstance().apply {
             userAgentValue = "PEEVUE Android/1.0 (https://peevue.com)"
@@ -75,7 +75,7 @@ fun Context.open(url: String) {
     try {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: android.content.ActivityNotFoundException) {
-        android.widget.Toast.makeText(this, "No app can open this link.", 0).show()
+        android.widget.Toast.makeText(this, "No app can open this link.", android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -422,7 +422,7 @@ fun Explore(store: Store, select: (String) -> Unit) {
                             )
                             Text(
                                 "★ " +
-                                    String.format("%.1f", v.optDouble("score")) +
+                                    String.format(java.util.Locale.US, "%.1f", v.optDouble("score")) +
                                     "  ·  " +
                                     v.s("count") +
                                     " reviews",
