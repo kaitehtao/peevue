@@ -1,6 +1,6 @@
 # PEEVUE iPhone privacy disclosure worksheet
 
-App Privacy publication is pending in App Store Connect. Match disclosures to the actual build and deployed services.
+App Privacy was published for build 4. Verify the Apple Maps lookup disclosure before distributing build 5. Match disclosures to the actual build and deployed services.
 
 ## App Privacy answers to review
 
@@ -11,7 +11,7 @@ App Privacy publication is pending in App Store Connect. Match disclosures to th
 | Photos | Up to five optional images, redrawn as JPEG and sanitized by the server before private storage | Photos or videos, linked, app functionality |
 | Review text, venue and rating | Publication after moderation and administration of pending posts | Other user content, linked, app functionality |
 | Reports and support | Email sent by the user with the review ID, reason and optional text | Customer support, linked if identifiable, app functionality |
-| Location | Near me sorts locally. A submitted venue address may disclose where the author visited. The service may geocode a venue. | Precise location for submitted venues, linked, app functionality. The device position used for sorting stays local. |
+| Location | Near me sorts locally. Build 5 uses location with Apple Maps for nearby business suggestions. A submitted venue address may disclose where the author visited. The service may geocode a venue. | Precise location for submitted venues, linked, app functionality. The device position used for sorting stays local. |
 | Technical data | Cloudflare handles requests. The service uses a keyed IP hash for abuse limits. | Other data for abuse prevention, app functionality. The quota key is a keyed hash of the network address. |
 
 No advertising or cross-app tracking SDK is integrated. No background location access is requested. Favorites, blocked profile IDs, blocked display names and hidden review IDs stay in local preferences until restored or the app is removed. Authentication tokens are kept in the device Keychain. App credentials and photo drafts are never included in the Git repository.
@@ -20,7 +20,7 @@ No advertising or cross-app tracking SDK is integrated. No background location a
 
 When you use the PEEVUE iPhone app, you can browse or contribute as a guest. Optional sign-in uses Supabase with the providers enabled for your account. The app stores session credentials in the iPhone Keychain. Signing out removes the local session. If you use Apple’s private relay, we may receive a relay email address.
 
-Near me uses your position on this iPhone to sort places. It does not add your current coordinates to a review. Opening directions shares the selected venue address with Apple Maps. Submitted venue addresses may be geocoded and published. Your visit date and review may reveal where you have been.
+Near me uses your position on this iPhone to sort places. It does not add your current coordinates to a review. With permission, taking a camera photo with a blank place or tapping Find nearby businesses uses your location with Apple Maps to suggest places. Opening directions shares the selected venue address with Apple Maps. Submitted venue addresses may be geocoded and published. Your visit date and review may reveal where you have been.
 
 The app opens the camera only at your request. The photo picker gives PEEVUE access to the images you choose. Images are resized and converted to JPEG. Drafts remain in memory until you submit, dismiss or close the app. Do not include people, faces, identifying details or private material in photos. Approved reviews and selected photos are public. Unapproved content is retained for moderation as described in the main policy.
 

@@ -8,6 +8,12 @@ The native app reads public venues, bathroom details, photos and reviews from ht
 
 Camera and PhotosPicker images are redrawn as JPEGs with a maximum long edge of 1,600 pixels and a maximum of 2 MiB each. The guest form uses the live multipart endpoint only after consent and an explicit tap on Submit. Retries in the same form reuse the submission ID and receipt. Photos and draft text are held in memory. Closing a draft discards it.
 
+## Photo suggestions in build 5
+
+Accept a new camera photo with an empty place or tap Find nearby businesses. The app requests a one-time foreground location and searches Apple Maps within 200 meters alongside the PEEVUE feed. It rejects positions older than 30 seconds and requires accuracy within 65 meters for autofill. The closest result must be within 35 meters or the reported accuracy radius, whichever is larger. Matching names and addresses prefer an existing PEEVUE record. The user can switch places, edit a new venue or enter it manually. Review the Area, Category and Access defaults separately. Library imports never start location search.
+
+Check on an iPhone at a business with a known address and at a multi-tenant building. Use a blank sheet of paper. Confirm the suggested name and address, switch to another result, then take another photo and verify your choice survives. Repeat with location denied and with approximate location. Verify library-only selection and a canceled camera leave a blank place alone. Discard drafts without posting.
+
 ## Validation
 
 Run the PEEVUE scheme’s tests in Xcode. Unit tests cover photo encoding, limits, form structure and retry identity. The UI test needs a working public feed with contributions enabled. It switches views and cancels a draft without posting.

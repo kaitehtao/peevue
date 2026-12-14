@@ -58,6 +58,8 @@ struct Compose: View {
   let success: () -> Void
   @State private var draft: Draft
   @State private var camera = false
+  @StateObject private var lookup = PhotoLookup()
+  @State private var locateAfterCapture = false
   @State private var began = false
   @State private var busy = false
   @State private var sending = false
@@ -131,11 +133,20 @@ struct Compose: View {
       } message: {
         Text(warning ?? "")
       }
-      .fullScreenCover(isPresented: $camera) {
+      .fullScreenCover(
+        isPresented: $camera,
+        onDismiss: {
+          if locateAfterCapture && draft.needsPlace { lookup.start(venues) }
+          locateAfterCapture = false
+        }
+      ) {
         Camera { image in
           camera = false
           guard let image else { return }
-          do { draft.photos.append(try JPEG.resize(image)) } catch {
+          do {
+            draft.photos.append(try JPEG.resize(image))
+            locateAfterCapture = draft.needsPlace
+          } catch {
             warning = error.localizedDescription
           }
         }.ignoresSafeArea()
@@ -146,7 +157,14 @@ struct Compose: View {
           await takePhoto()
         }
       }
-    }.onDisappear { if submitted { success() } }
+    }
+    .onChange(of: lookup.suggestion) { _, place in
+      if let place, !sending { draft.usePlace(place, automatic: true) }
+    }
+    .onDisappear {
+      lookup.finish()
+      if submitted { success() }
+    }
   }
 
   private var photos: some View {
@@ -197,20 +215,60 @@ struct Compose: View {
       Text("Photos · \(draft.photos.count) of 5")
     } footer: {
       Text(
-        "Only photograph empty restrooms where allowed. Check mirrors and reflections. Don’t include people or personal information."
+        "If no place is selected, taking a photo uses Apple Maps to find nearby businesses. Only photograph empty restrooms where allowed. Check mirrors and reflections. Don’t include people or personal information."
       )
     }
   }
+  @ViewBuilder private var nearby: some View {
+    if lookup.searching {
+      HStack {
+        ProgressView()
+        Text("Finding nearby businesses…")
+        Spacer()
+        Button("Stop") { lookup.finish() }.buttonStyle(.borderless)
+      }
+    } else {
+      if let message = lookup.message {
+        Text(message).font(.footnote).foregroundStyle(.secondary)
+      }
+      if !lookup.options.isEmpty {
+        Menu {
+          ForEach(lookup.options) { option in
+            Button {
+              draft.usePlace(option, automatic: false)
+            } label: {
+              Text(option.name + " · " + String(Int(option.distance)) + " m")
+              Text(option.address)
+            }
+          }
+        } label: {
+          Label("Choose a nearby place", systemImage: "location.fill")
+        }
+        Text("Check the business and address. Several places may share a building.")
+          .font(.footnote).foregroundStyle(.secondary)
+      } else if draft.needsPlace {
+        Button {
+          lookup.start(venues)
+        } label: {
+          Label("Find nearby businesses", systemImage: "location")
+        }
+      }
+    }
+  }
+
   private var venueFields: some View {
     Section("Place") {
+      nearby
       Picker("Property", selection: $draft.venueID) {
         Text("Add a new place").tag("")
         ForEach(venues) { venue in Text(venue.name + " · " + venue.address).tag(venue.id) }
       }.pickerStyle(.navigationLink).onChange(of: draft.venueID) { _, _ in
+        if !draft.bathroomID.isEmpty { draft.location = "" }
         draft.bathroomID = ""
-        draft.location = ""
+        draft.consent = false
       }
       if let place {
+        Text(place.name).bold()
         Text(place.address).font(.subheadline)
       } else {
         TextField("Property name", text: $draft.property)

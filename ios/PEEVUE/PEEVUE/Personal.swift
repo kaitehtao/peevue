@@ -140,7 +140,7 @@ struct MemberSettings: View {
           Link("Contact support", destination: Support.mail("PEEVUE for iPhone"))
           Text(Support.address).font(.caption).textSelection(.enabled)
           Text(
-            "Saved places and hidden reviews stay on this iPhone. Near me uses your position on this device. Submitted venue addresses and approved reviews are public."
+            "Saved places and hidden reviews stay on this iPhone. Near me sorts on this device. Camera suggestions use your location with Apple Maps. Submitted venue addresses and approved reviews are public."
           ).font(.footnote)
         }
       }.disabled(account.busy).interactiveDismissDisabled(account.busy).navigationTitle("Account")

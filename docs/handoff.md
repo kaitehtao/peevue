@@ -20,11 +20,11 @@ After activation, a push to main runs validation and deploys the built Worker if
 
 ## Native iPhone work
 
-Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 build 4 uses the website API. Use main for releases. Publishing only the feature branch does not deploy the website.
+Continue on `feature/ios-camera-reviews`. Open [the iOS guide](../ios/README.md) and `ios/PEEVUE.xcworkspace`. Version 1.0 builds 4 and 5 use the website API. Use main for releases. Publishing only the feature branch does not deploy the website.
 
 Seven iOS unit tests, a simulator UI test, three offline contract cases and an in-memory photo submission and moderation test passed. Website typecheck, 34 tests and build passed. Distribution signing and export succeeded locally. No live test review was posted.
 
-On December 13, 2026 PEEVUE Private Beta showed three external testers and iOS 1.0 (4) Waiting for Review in TestFlight. Automatic tester notifications were selected. All three showed No Builds Available pending beta approval. Check invitation status after approval. External testing is separate from App Store review. Verify camera and Near me on hardware and check email sign-in against the correct backend. New venue addresses are entered manually. Keep tester details and signed artifacts outside Git.
+On December 13, 2026 PEEVUE Private Beta showed three external testers and iOS 1.0 (4) Waiting for Review in TestFlight. Automatic tester notifications were selected. All three showed No Builds Available pending beta approval. Check invitation status after approval. External testing is separate from App Store review. Verify camera and Near me on hardware and check email sign-in against the correct backend. Build 4 requires manual entry of new venue addresses. Keep tester details and signed artifacts outside Git.
 
 ## App Store review
 
@@ -35,3 +35,11 @@ Apple accepted four medium Dynamic Island screenshots (Explore, Map, Details, Re
 ## December 13 release
 
 The website changes use the existing Supabase schema and service binding. No live user deletion is required for verification. The isolated tests exercise recent login, origin, identity, confirmation, cleanup retries and preservation of unrelated accounts. GitHub Actions deployed dd2454e to Cloudflare. Both domains served the mobile privacy policy and rejected an unauthenticated deletion request with HTTP 401. Keep distribution US only and manual.
+
+## Build 5 photo suggestions
+
+Version 1.0 (5) adds one-shot location after accepting a new camera photo with a blank place, plus Find nearby businesses. The closest eligible Apple Maps or PEEVUE result fills the draft. Users can switch places or enter the details manually. Camera suggestions do not add device coordinates to the submission. See ios/README.md for matching limits and hardware tests.
+
+The local archive and Apple Distribution export are in ignored outputs/ios/1.0-5. No Build 5 upload or production deployment. Publish the updated privacy copy before distribution, verify the disclosure and test on iPhone. Leave build 4 in its existing queues. A live MapKit check with a fixed Las Vegas test location on macOS returned ten candidates and selected a business 30 meters away. Website typecheck, 34 tests, build and offline Swift submission checks passed.
+
+Build 5 passed 11 iOS unit tests and one simulator UI walkthrough. The exported IPA passed codesign verification for Lifetopia Corp.
