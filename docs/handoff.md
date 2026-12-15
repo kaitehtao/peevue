@@ -115,3 +115,8 @@ Branch `codex/mobile-moderation` starts from the Android release notes and integ
 - Local checks include 48 web tests, isolated SQLite replay with stale-write rejection and undo, iOS simulator tests and Android unit tests. Verify the feed against the private pre-deployment inventory and check both hosts after rollout.
 - Release 2476755 reached main through GitHub Actions run 49387554363. Both hosts verified 39 public businesses, 43 original reviews, unchanged bathroom IDs, working aliases and protected admin endpoints. All 161 photo URLs served complete JPEGs on the apex host.
 - Apple accepted Build 7 for processing via Xcode. Check App Store Connect after login for processing, Build 6 status and any review messages. Android Build 3 saved as a production draft while Build 2 was in review. Neither review was withdrawn. The Android upload certificate matched Build 2. Store distribution and physical-device tests of the new suggestion flows remain pending.
+
+## US App Store release · December 14, 2026
+
+- Released iOS 1.0 (6) in the United States only. Apple showed Ready for Distribution and the public product page https://apps.apple.com/us/app/peevue/id6846604238 displayed PEEVUE, Lifetopia and Free.
+- Re-archived unchanged iOS source from main 2476755 with Xcode overrides MARKETING_VERSION=1.0.1 CURRENT_PROJECT_VERSION=7. Apple processed 1.0.1 (7) and confirmed one submission, Waiting for Review. Manual release remains selected. The separate TestFlight build 1.0 (7) is not the submitted update. Check App Review before release. Bump the project version and build before the next archive.
