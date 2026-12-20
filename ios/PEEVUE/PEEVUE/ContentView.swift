@@ -34,7 +34,13 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
     if waiting && manager.authorizationStatus != .notDetermined { locate() }
   }
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    here = locations.last
+    guard let fix = locations.last, fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 1000, abs(fix.timestamp.timeIntervalSinceNow) < 60 else {
+      message = "Location too approximate. Try again or search by address."
+      waiting = false
+      here = nil
+      return
+    }
+    here = fix
     waiting = false
   }
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -58,6 +64,9 @@ struct ContentView: View {
   @State private var startVenue = ""
   @State private var mapMode = false
   @State private var receipt = false
+  @State private var urgent = false
+  @State private var needs = Set<String>()
+  @State private var minimum = 0
   @State private var cameraFirst = false
   @Environment(\.scenePhase) private var phase
 
@@ -85,6 +94,8 @@ struct ContentView: View {
   var body: some View {
     let places = venues.filter {
       $0.matches(query) && (!favorites || personal.saved.contains($0.id))
+        && $0.score >= Double(minimum) && needs.isSubset(of: Set($0.features ?? []))
+        && (!urgent || (locator.here != nil && $0.position != nil && $0.facility?.closed != true))
     }
     NavigationStack {
       VStack(spacing: 0) {
@@ -111,6 +122,38 @@ struct ContentView: View {
                       false)
                 }
               }
+          }
+          HStack {
+            Button {
+              favorites = false
+              mapMode = false
+              query = ""
+              urgent = true
+              locator.here = nil
+              locator.locate()
+              Task { await refresh() }
+            } label: {
+              Label("I Need to Go!", systemImage: "location.fill").font(.headline).frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).tint(Color.pine).disabled(locator.waiting)
+            Menu {
+              ForEach(["Open now","Public access","Free","No purchase","Accessible","Changing table","Family","All-gender","No code"], id: \.self) { item in
+                Toggle(item, isOn: Binding(get: { needs.contains(item) }, set: { yes in
+                  if yes { needs.insert(item) } else { needs.remove(item) }
+                }))
+              }
+              Picker("Minimum cleanliness",selection:$minimum) {
+                Text("Any rating").tag(0)
+                ForEach(2...5,id:\.self) { n in Text("At least \(n)/5").tag(n) }
+              }
+              Button("Clear filters") { needs.removeAll(); minimum = 0; urgent = false }
+              Link("Badges and city leaders",destination: API.site.appending(path:"account"))
+            } label: { Label("Filters (\(needs.count + (minimum > 0 ? 1 : 0)))", systemImage:"slider.horizontal.3") }
+          }
+          if urgent {
+            HStack {
+              Text(locator.waiting ? "Locating…" : "Closest matches · straight-line distance").font(.caption)
+              Button("Exit") { urgent = false }
+            }
           }
           HStack {
             Image(systemName: "magnifyingglass")
@@ -216,7 +259,7 @@ struct ContentView: View {
       .background(Color.paper.ignoresSafeArea())
       .navigationDestination(item: $selected) { venue in
         VenueDetail(
-          venue: venue, reviews: feed?.reviews.filter { $0.venueId == venue.id } ?? [],
+          venue: venue, here:locator.here, reviews: feed?.reviews.filter { $0.venueId == venue.id } ?? [],
           enabled: feed?.contributionsEnabled == true
         ) { compose(venue.id) }
       }
@@ -338,6 +381,8 @@ struct VenueRow: View {
 struct VenueDetail: View {
   @EnvironmentObject var personal: Personal
   let venue: Venue
+  let here: CLLocation?
+  @State private var sort = "Newest"
   let reviews: [Review]
   let enabled: Bool
   let compose: () -> Void
@@ -355,6 +400,19 @@ struct VenueDetail: View {
           Score(value: venue.score)
         }
         Text("\(venue.type) · \(venue.access)").font(.subheadline.bold())
+        if let info = venue.facility {
+          Text(info.description)
+          if info.closed { Text("Reported closed").bold() }
+        }
+        Text(venue.hoursLabel ?? "Hours unknown").font(.caption)
+        Text((venue.features ?? []).joined(separator:" · ")).font(.caption)
+        if let date=venue.lastVisit { Text("Last visit " + date).font(.caption) }
+        if let date=venue.cleaned { Text("Manager reported cleaning " + date).font(.caption) }
+        ShareLink(item: API.site.appending(path:"bathrooms/"+venue.id))
+        Link("Update details or claim facility", destination: URL(string:"https://peevue.com/?place="+venue.id)!)
+        if let location=venue.position, let here=here {
+          RouteLinks(location:location,here:here)
+        }
         Link(
           destination: URL(string: "https://maps.apple.com/")!.appending(queryItems: [
             URLQueryItem(name: "q", value: venue.address)
@@ -368,7 +426,13 @@ struct VenueDetail: View {
               .foregroundStyle(.white).frame(maxWidth: .infinity)
           }.buttonStyle(.borderedProminent).controlSize(.large)
         }
-        ForEach(reviews.filter { personal.visible($0) }) { review in
+        Picker("Review order", selection:$sort) {
+          ForEach(["Newest","Highest","Lowest"],id:\.self) { Text($0) }
+        }.pickerStyle(.segmented)
+        ForEach(reviews.filter { personal.visible($0) }.sorted { a,b in
+          if sort == "Newest" { return a.visited > b.visited }
+          return sort == "Highest" ? a.rating > b.rating : a.rating < b.rating
+        }) { review in
           VStack(alignment: .leading, spacing: 10) {
             HStack {
               Text(review.name).bold()
@@ -380,6 +444,7 @@ struct VenueDetail: View {
               Text("\(room.location) · \(room.gender)").font(.subheadline.bold())
             }
             Text(review.body)
+            if let reply=review.response { Text("Facility manager · "+reply).font(.callout) }
             ReviewControls(review: review)
             if !review.photos.isEmpty {
               TabView {
@@ -391,5 +456,24 @@ struct VenueDetail: View {
         Link("Open on peevue.com", destination: API.site.appending(path: "bathrooms/\(venue.id)"))
       }.padding(20)
     }.background(Color.paper).navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+struct RouteLinks: View {
+  let location: CLLocation
+  let here: CLLocation
+  var body: some View {
+    let miles = here.distance(from:location)/1609.344
+    let destination = String(location.coordinate.latitude)+","+String(location.coordinate.longitude)
+    VStack(alignment:.leading) {
+      Text("Straight-line estimates · check actual time in Maps").font(.caption)
+      HStack {
+        ForEach(["Walk","Drive"],id:\.self) { mode in
+          let minutes = max(1,Int(ceil(miles*60/(mode=="Walk" ? 3 : 22))))
+          let flag = mode=="Walk" ? "w" : "d"
+          Link(mode+" ~"+String(minutes)+" min", destination:URL(string:"https://maps.apple.com/?daddr="+destination+"&dirflg="+flag)!)
+        }
+      }
+    }
   }
 }

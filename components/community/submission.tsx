@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { suggestions } from "@/lib/location-groups";
+import {draftStore,type LocalDraft} from "@/lib/browser-draft";
 import { compress } from "@/lib/compress-photo";
 import { Camera, Toilet, X } from "lucide-react";
 import {
@@ -43,8 +44,15 @@ export function Submission({
     [error, setError] = useState(""),
     [identity, setIdentity] = useState("Guest"),
     [identityReady, setIdentityReady] = useState(false);
-  const [id] = useState(() => crypto.randomUUID()),
-    [receipt] = useState(() => crypto.randomUUID());
+  const [id,setId] = useState<string>(() => crypto.randomUUID()),
+    [receipt,setReceipt] = useState<string>(() => crypto.randomUUID());
+  const [facilityNote,describe]=useState("");
+  const [auto,save]=useState(false),[key,owner]=useState(""),[saved,offer]=useState<LocalDraft>(),[captions,caption]=useState<string[]>([]),[comment,write]=useState(""),[visited,date]=useState(todayInVegas());
+  const draft=useMemo(()=>({venue,venueId,bathroom,bathroomId,rating,files,captions,facilityNote,body:comment,visited,id,receipt,saved:Date.now()}),[venue,venueId,bathroom,bathroomId,rating,files,captions,facilityNote,comment,visited,id,receipt]);
+  function clear(){save(false);offer(undefined);void draftStore(key,null).catch(()=>setError("Could not remove the saved draft. Clear site data."))}
+  useEffect(()=>{if(auto&&key&&!busy){const timer=setTimeout(()=>void draftStore(key,draft).catch(()=>setError("Draft could not be saved on this device.")),400);return()=>clearTimeout(timer)}},[draft,auto,key,busy]);
+  function resume(d:LocalDraft){setId(d.id);setReceipt(d.receipt);setVenue(d.venue);setVenueId(d.venueId);setBathroom(d.bathroom);setBathroomId(d.bathroomId);setRating(d.rating);setFiles(d.files);caption(d.captions);describe(d.facilityNote||"");write(d.body);date(d.visited);offer(undefined);save(true)}
+
   const matches=useMemo(()=>suggestions(venue,venues).slice(0,4),[venue,venues]);
   const previews = useMemo(
     () => files.map((f) => URL.createObjectURL(f)),
@@ -58,6 +66,7 @@ export function Submission({
       .then(({ data, error }) => {
         if (error) throw error;
         setIdentity(data.session?.user.email || "Guest");
+        const account=data.session?.user.id||"guest";owner(account);void draftStore(account).then(offer).catch(()=>{});
         setIdentityReady(true);
       })
       .catch(() =>
@@ -81,6 +90,8 @@ export function Submission({
     setBusy(true);
     setError("");
     const fields = new FormData(e.currentTarget);
+    const combined=[quickReview(Number(rating),comment),facilityNote.trim()?"Facility · "+facilityNote.trim():"",...files.map((_,i)=>captions[i]?.trim()?"Photo "+(i+1)+" · "+captions[i].trim():"")].filter(Boolean).join("\n");
+    if(combined.length>1500){setBusy(false);setError("Shorten your review and captions to 1,500 characters.");return}
     const body = new FormData();
     body.set(
       "submission",
@@ -93,7 +104,7 @@ export function Submission({
         bathroom: bathroomId === "new" ? bathroom : null,
         name: fields.get("name"),
         rating: Number(rating),
-        body: quickReview(Number(rating),String(fields.get("body") ?? "")),
+        body: combined,
         passcode: fields.get("passcode") || "",
         visited: fields.get("visited"),
         consent: fields.get("consent") === "on",
@@ -110,6 +121,7 @@ export function Submission({
       });
       const result = (await response.json()) as { error?: string; id: string };
       if (!response.ok) throw new Error(result.error);
+      if(auto)clear();
       onSuccess(result.id,identity==="Guest");
     } catch (e) {
       setError((e as Error).message);
@@ -138,6 +150,7 @@ export function Submission({
         </DialogDescription>
         {enabled && (
           <form className="review-form" onSubmit={submit}>
+            {saved?<div><button type="button" className="secondary" onClick={()=>resume(saved)}>Resume saved draft</button><button type="button" className="secondary" onClick={clear}>Delete saved draft</button></div>:<label><input type="checkbox" checked={auto} onChange={e=>e.target.checked?save(true):clear()}/> Auto-save draft and photos on this device for up to 7 days. Guest drafts are shared on this browser. Passcodes are excluded.</label>}
             <p className="identity-note">
               Submitting as <strong>{identity}</strong>.{" "}
               {identity === "Guest" && (
@@ -164,7 +177,7 @@ export function Submission({
             {venueId === "new" ? (
               <><VenueFields value={venue} onChange={setVenue} categories={venues.map(v=>v.type)} />
               {matches.length>0&&<section className="moderation-card"><h3>Is this your location?</h3>
-              <p>Pick an existing business to add your visit to its reviews. Check the street and suite.</p>
+              <p>Pick an existing facility to add your visit to its reviews. Check the street and suite.</p>
               {matches.map(({p})=><button type="button" className="secondary" key={p.id} onClick={()=>{setVenueId(p.id);setBathroomId("new");setYelpUrl("")}}>{p.name} · {p.address}</button>)}
               </section>}</>
             ) : (
@@ -222,7 +235,7 @@ export function Submission({
                   type="date"
                   min="2000-01-01"
                   max={todayInVegas()}
-                  defaultValue={todayInVegas()}
+                  value={visited} onChange={e=>date(e.target.value)}
                 />
               </label>
             </div>
@@ -231,10 +244,11 @@ export function Submission({
               <input name="passcode" type="text" maxLength={40} autoComplete="off" placeholder="e.g. 0123#" aria-describedby="passcode-help"/>
               <small id="passcode-help" className="photo-rule">Share a bathroom door code if one is needed. It will appear with your review after approval.</small>
             </label>
+            <label>Facility description and entrance directions (optional)<textarea maxLength={400} value={facilityNote} onChange={e=>describe(e.target.value)} placeholder="Public library · Enter from the plaza and turn left at the information desk."/></label>
             <label>
               Your review <small>Optional · leave blank to share your rating only</small>
               <textarea
-                name="body"
+                name="body" value={comment} onChange={e=>write(e.target.value)}
                 maxLength={1500}
                 rows={4}
                 placeholder="Clean floors? Stocked soap? Tell others what to expect."
@@ -265,6 +279,7 @@ export function Submission({
                 Empty spaces only. No people, reflections of people, or personal
                 information. Use photos you took.
               </p>
+              {files.map((_,i)=><label key={i}>Photo {i+1} caption<input maxLength={140} value={captions[i]||""} onChange={e=>caption(files.map((_,j)=>i===j?e.target.value:captions[j]||""))}/></label>)}
               <div className="upload-previews">
                 {previews.map((p, i) => (
                   <div key={p}>
@@ -273,7 +288,7 @@ export function Submission({
                       type="button"
                       aria-label={"Remove photo " + (i + 1)}
                       onClick={() =>
-                        setFiles((old) => old.filter((_, j) => i !== j))
+                        {setFiles((old) => old.filter((_, j) => i !== j));caption(files.map((_,j)=>captions[j]||"").filter((_,j)=>i!==j))}
                       }
                     >
                       <X size={14} />

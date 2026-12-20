@@ -41,7 +41,7 @@ final class PEEVUEUITests: XCTestCase {
     review.tap()
     XCTAssertTrue(app.navigationBars["New review"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Camera"].exists)
-    XCTAssertTrue(app.buttons["Find nearby businesses"].exists)
+    XCTAssertTrue(app.buttons["Find nearby facilities"].exists)
     let snapshot = XCTAttachment(screenshot: app.screenshot())
     snapshot.name = "Review form"
     snapshot.lifetime = .keepAlways

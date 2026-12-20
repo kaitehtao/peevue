@@ -1,4 +1,6 @@
 "use client";
+import { Finder } from "./finder";
+import { FacilityTools,Community } from "./places";
 import { PhotoGallery } from "@/components/community/photo-gallery";
 import { useEffect, useState } from "react";
 import {
@@ -27,6 +29,7 @@ import {
   type Review,
 } from "@/lib/community";
 export default function Home() {
+  const [order,setOrder]=useState("Newest");
   const [guestReceipt,setGuestReceipt] = useState(false);
   const [venues, setVenues] = useState<Venue[]>([]),
     [reviews, setReviews] = useState<Review[]>([]),
@@ -62,6 +65,8 @@ export default function Home() {
         window.history.replaceState(window.history.state,"",url);
       }
       setVenues(d.venues);
+      const target=new URL(window.location.href).searchParams.get("place");
+      if(target)setDetail(d.venues.find(v=>v.id===target)??null);
       setReviews(d.reviews);
       setEnabled(d.contributionsEnabled);
       setLoadError("");
@@ -83,7 +88,7 @@ export default function Home() {
   const filtered = venues
     .filter(
       (v) =>
-        (v.name + " " + v.area + " " + v.address + " " + v.type)
+        (v.name + " " + v.area + " " + v.address + " " + v.type+" "+(v.facility?.description||"")+" "+(v.facility?.city||""))
           .toLowerCase()
           .includes(query.toLowerCase()) &&
         (area === "All neighborhoods" || v.area === area) &&
@@ -115,12 +120,12 @@ export default function Home() {
                 width={22}
                 height={22}
               />{" "}
-              LAS VEGAS, NEVADA
+              COMMUNITY RESTROOM GUIDE
             </span>
             <h1>
               Good times. <span>Great bathrooms.</span>
             </h1>
-            <p>Find a clean bathroom in Las Vegas and along your drive. Compare restroom cleanliness reviews, photos, locations, and access details before you go.</p>
+            <p>Explore restrooms at parks, libraries, shops, transit stations, restaurants and more. Check access, photos and recent visits.</p>
             <a className="inline-link" href="/las-vegas-bathrooms">Explore the Las Vegas bathroom directory</a>
           </div>
           <button className="primary" onClick={() => start()}>
@@ -128,6 +133,7 @@ export default function Home() {
             Write a review
           </button>
         </section>
+        <Finder venues={venues} open={v=>{setSelectedBathroom("all");setDetail(v)}}/>
         <form
           className="searchbar"
           onSubmit={(e) => {
@@ -140,7 +146,7 @@ export default function Home() {
           <Search size={22} />
           <input
             aria-label="Search bathrooms"
-            placeholder="Search a restaurant, address, or neighborhood"
+            placeholder="Search facilities, parks, addresses or neighborhoods"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -162,7 +168,7 @@ export default function Home() {
               width={26}
               height={26}
             />
-            Las Vegas, NV
+            All locations
           </span>
           <button className="primary">Explore</button>
         </form>
@@ -372,6 +378,7 @@ export default function Home() {
             </div>
           </aside>
         </section>
+      <Community/>
       </main>
       <Footer />
       <Dialog
@@ -424,6 +431,7 @@ export default function Home() {
                   <span key={t}>{t}</span>
                 ))}
               </div>
+              <FacilityTools key={detail.id} v={detail} reviews={reviews.filter(r=>r.venueId===detail.id)}/>
               <p className="access-note">
                 Community-reported details can change. Confirm access with
                 staff.
@@ -436,8 +444,10 @@ export default function Home() {
               <div className="chips"><button className={"chip " + (selectedBathroom==="all"?"selected":"")} onClick={()=>setSelectedBathroom("all")}>All bathrooms</button>{detail.bathrooms.map(b=><button className={"chip " + (selectedBathroom===b.id?"selected":"")} key={b.id} onClick={()=>setSelectedBathroom(b.id)}>{b.location} · {b.gender} · {b.score.toFixed(1)}/5 ({b.count})</button>)}</div>
               {selectedBathroom!=="all" && <button className="primary" onClick={()=>start(detail.id,selectedBathroom)}>Review this bathroom</button>}
               <h3 className="subheading">{selectedBathroom==="all"?"All bathroom reviews":"Reviews for this bathroom"}</h3>
+              <label>Sort reviews <select value={order} onChange={e=>setOrder(e.target.value)}>{["Newest","Highest","Lowest"].map(x=><option key={x}>{x}</option>)}</select></label>
               {reviews
                 .filter((r) => r.venueId === detail.id && (selectedBathroom==="all" || r.bathroomId===selectedBathroom))
+                .sort((a,b)=>order==="Newest"?b.visited.localeCompare(a.visited):order==="Highest"?b.rating-a.rating:a.rating-b.rating)
                 .map((r) => (
                   <article className="review" key={r.id}>
                     <div>
@@ -448,7 +458,7 @@ export default function Home() {
                       </span>
                     </div>
                     <p><strong>{detail.bathrooms.find(b=>b.id===r.bathroomId)?.location || "Location not specified"} · {detail.bathrooms.find(b=>b.id===r.bathroomId)?.gender || "Not specified"}</strong></p><small>Visited {r.visited}</small>
-                    <p>{r.body}</p>
+                    <p>{r.body}</p>{r.response&&<blockquote className="facilityTools"><strong>Facility manager</strong><p>{r.response}</p></blockquote>}
                     {r.passcode && <p>Bathroom passcode: <code className="bathroom-passcode">{r.passcode}</code><small className="passcode-note">Reported for this visit. Codes may change; ask staff if needed.</small></p>}
                     <PhotoGallery photos={r.photos} label={"Bathroom photos by "+r.name}/>
                   </article>

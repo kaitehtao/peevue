@@ -1,3 +1,4 @@
+import { GET as reports } from "../reports/route";
 import { database } from "@/lib/storage";
 import {
   admin,
@@ -21,6 +22,94 @@ export async function GET(req: Request) {
       ...rooms.map((b) => [b.id, b.location + " · " + b.gender]),
       ...reviews.map((r) => [r.id, r.visited + " · " + r.id.slice(0, 8)]),
     ]);
+    if (new URL(req.url).searchParams.has("tools")) {
+      const places = venues.map((v) => ({ id: v.id, label: labels[v.id] }));
+      const roomsList = bathrooms.map((b) => ({
+        id: b.id,
+        label: labels[b.venue_id] + " · " + labels[b.id],
+        parent: b.venue_id,
+      }));
+      const visits = reviews.map((r) => ({
+        id: r.id,
+        label:
+          labels[r.venue_id] +
+          " · " +
+          labels[r.id] +
+          " · " +
+          r.body.slice(0, 50),
+        parent: r.bathroom_id,
+      }));
+      const undo = activeChanges(log).map((e) => ({
+        id: String(e.seq),
+        label: e.kind + " · " + labels[e.source] + " → " + labels[e.target],
+      }));
+      const reportResponse = await reports(req);
+      if (!reportResponse.ok) return reportResponse;
+      const { reports: messages, content } = (await reportResponse.json()) as {
+        reports: {
+          reason: string;
+          member_messages?: { sender: string; body: string };
+        }[];
+        content: { kind: string; reason: string; target: string }[] | null;
+      };
+      const issues = [
+        ...messages.map((m) => ({
+          label: m.reason + " · " + (m.member_messages?.body || "Unavailable"),
+          member: m.member_messages?.sender,
+        })),
+        ...(content ?? []).map((c) => {
+          const r = reviews.find((r) => r.id === c.target);
+          return {
+            label:
+              c.kind +
+              " · " +
+              c.reason +
+              " · " +
+              (r ? labels[r.venue_id] + " · " + r.body : c.target),
+            member: c.kind === "member" ? c.target : r?.user_id,
+          };
+        }),
+      ];
+      if (!content)
+        issues.push({
+          label: "Content reports unavailable. Refresh to retry.",
+          member: null,
+        });
+      return json({
+        issues,
+        version: log.at(-1)?.seq ?? 0,
+        stats:
+          venues.length +
+          " facilities · " +
+          bathrooms.length +
+          " restrooms · " +
+          reviews.length +
+          " reviews · " +
+          reviews.reduce((n, r) => n + r.photo_keys.length, 0) +
+          " photos",
+        tools: [
+          {
+            kind: "venue",
+            title: "Merge facilities",
+            sources: places,
+            targets: places,
+          },
+          {
+            kind: "room",
+            title: "Merge restrooms",
+            sources: roomsList,
+            targets: roomsList,
+          },
+          {
+            kind: "move",
+            title: "Move review",
+            sources: visits,
+            targets: roomsList,
+          },
+          { kind: "undo", title: "Undo change", sources: undo, targets: [] },
+        ],
+      });
+    }
     return json({
       venues,
       bathrooms,
@@ -79,7 +168,7 @@ export async function POST(req: Request) {
         409,
         "The directory changed or this selection is invalid. Refresh and check the entries.",
       );
-    return json({ saved: true });
+    return json({ saved: true, ok: true });
   } catch (e) {
     return failure(e);
   }

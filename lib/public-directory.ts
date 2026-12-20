@@ -15,6 +15,7 @@ type ReviewRow = Visit & {
   photo_keys: string[];
 };
 type VenueRow = Place & {
+  tags:string[];
   area: string;
   location_source: string;
   type: string;

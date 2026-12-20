@@ -35,6 +35,9 @@ data class Place(
 
 fun category(label: String) =
     when {
+        Regex("library", RegexOption.IGNORE_CASE).containsMatchIn(label) -> "Library"
+        Regex("park|trailhead", RegexOption.IGNORE_CASE).containsMatchIn(label) -> "Park or trailhead"
+        Regex("rest area|rest stop", RegexOption.IGNORE_CASE).containsMatchIn(label) -> "Rest area"
         Regex("coffee|café|cafe|tea bar", RegexOption.IGNORE_CASE).containsMatchIn(label) -> "Café"
         Regex(
                 "restaurant|kitchen|grill|pizza|burger|taco|diner|steakhouse",
@@ -54,8 +57,8 @@ fun summary(stars: Int, notes: String, tags: List<String> = emptyList()): String
 }
 
 class Draft(initial: JSONObject? = null, camera: Boolean = false, display: String = "Guest") {
-    val id = UUID.randomUUID().toString()
-    val receipt = UUID.randomUUID().toString()
+    var id = UUID.randomUUID().toString()
+    var receipt = UUID.randomUUID().toString()
     var startCamera by mutableStateOf(camera)
     var venue by mutableStateOf(initial?.s("id").orEmpty())
     var property by mutableStateOf("")
@@ -67,9 +70,12 @@ class Draft(initial: JSONObject? = null, camera: Boolean = false, display: Strin
     var location by mutableStateOf("")
     var gender by mutableStateOf("Not specified")
     var name by mutableStateOf(display)
+    var facilityNote by mutableStateOf("")
     var notes by mutableStateOf("")
     var rating by mutableIntStateOf(0)
     var tags by mutableStateOf(emptyList<String>())
+    var captions by mutableStateOf(List(5){""})
+    var autosave by mutableStateOf(false)
     var images by mutableStateOf(emptyList<ByteArray>())
     var consent by mutableStateOf(false)
     var options by mutableStateOf(emptyList<Place>())
@@ -78,7 +84,7 @@ class Draft(initial: JSONObject? = null, camera: Boolean = false, display: Strin
         get() = venue.isEmpty() && property.isBlank() && address.isBlank() && !consent
 
     val text
-        get() = summary(rating, notes, tags)
+        get() = (listOf(summary(rating, notes, tags)) + (if(facilityNote.isBlank()) emptyList() else listOf("Facility · "+facilityNote)) + images.indices.take(5).filter { captions[it].isNotBlank() }.map { "Photo "+(it+1)+" · "+captions[it] }).joinToString("\n")
 
     fun select(p: Place, automatic: Boolean = false) {
         if (automatic && !blank) return
@@ -96,8 +102,8 @@ class Draft(initial: JSONObject? = null, camera: Boolean = false, display: Strin
             when {
                 venue.isEmpty() &&
                     (property.trim().length !in 2..120 || address.trim().length !in 8..250) ->
-                    "Enter a business name and full address or select a place."
-                venue.isEmpty() && type.trim().length !in 2..60 -> "Check the business category."
+                    "Enter a facility name and full address or select a place."
+                venue.isEmpty() && type.trim().length !in 2..60 -> "Check the facility category."
                 rating !in 1..5 -> "Select a cleanliness rating."
                 room.isEmpty() && location.trim().length !in 2..120 ->
                     "Choose a bathroom or describe where it is."
@@ -174,8 +180,23 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
     val ctx = LocalContext.current
     val venues = store.feed.rows("venues")
     val v = venues.find { it.s("id") == d.venue }
+    val file = draftFile(ctx, store.user)
+    var saved by remember(file) { mutableStateOf(file.exists() && !d.autosave) }
+    LaunchedEffect(d.autosave,d.facilityNote,d.notes,d.name,d.venue,d.property,d.address,d.type,d.access,d.area,d.room,d.gender,d.rating,d.tags,d.visited,d.location,d.images,d.captions) {
+        if(d.autosave) {
+            kotlinx.coroutines.delay(450)
+            if(store.draft===d) runCatching { d.persist(file) }.onFailure { store.notice="Unable to save this draft." }
+        }
+    }
     val rooms = v?.rows("bathrooms").orEmpty()
     Page {
+        if(saved) {
+            TextButton({runCatching { d.restore(file);saved=false }.onFailure { store.notice="Saved draft unavailable." }}) {Text("Resume saved review")}
+            TextButton({file.delete();saved=false}){Text("Delete saved draft")}
+        } else {
+            FilterChip(d.autosave,{d.autosave=!d.autosave;if(!d.autosave) file.delete()},{Text("Auto-save this draft on device")})
+            Hint("Includes photos. Guest drafts are shared on this device. Available for up to 7 days.")
+        }
         val locate =
             locationAction(store) { fix ->
                 val choices = nearby(ctx, store, fix)
@@ -191,18 +212,24 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
             Photos(
                 store,
                 d.images,
-                onChange = { d.images = it },
+                onChange = { next ->
+                    d.captions=List(5) { i -> next.getOrNull(i)?.let { d.captions.getOrNull(d.images.indexOf(it)) }.orEmpty() }
+                    d.images = next
+                },
                 onCapture = { if (d.blank) locate() },
                 auto = d.startCamera,
                 onStarted = { d.startCamera = false },
             )
+            d.images.indices.forEach { i ->
+                Field("Caption for photo "+(i+1),d.captions[i]) { text -> d.captions=d.captions.toMutableList().apply{set(i,text)} }
+            }
             Hint(
                 "Empty restrooms only. Check mirrors. No people or private information. Camera can suggest a place with your permission."
             )
         }
         Panel {
             Heading("Place")
-            if (d.blank) TextButton(locate) { Text("Find nearby businesses") }
+            if (d.blank) TextButton(locate) { Text("Find nearby facilities") }
             if (d.options.isNotEmpty()) {
                 Hint("Check the suggested place. Businesses can share an address.")
                 Choice(
@@ -235,7 +262,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
             }
             if (v != null) Text(v.s("address"))
             else {
-                Field("Business name", d.property) { d.property = it }
+                Field("Facility or landmark name", d.property) { d.property = it }
                 Field("Street address, city and state", d.address, 3) { d.address = it }
                 val typed = d.property.trim()
                 val street = d.address.substringBefore(",").trim()
@@ -251,6 +278,16 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                         Text(match.s("name") + " · " + match.s("address") + " · " + match.optInt("count") + " reviews")
                     }
                 }
+                Choice("Facility type", d.type, listOf("Public restroom","Park or trailhead","Rest area","Gas station","Library","Community center","Shopping center","Grocery store","Retail store","Airport","Train or bus station","Hospital or clinic","Museum","Stadium or arena","Recreation center","Beach","Campground","Government office","University","Place of worship","Casino","Theater","Visitor center","Truck stop","Restaurant",
+  "Café",
+  "Hotel & lounge",
+  "Condo",
+  "Apartment",
+  "Home",
+  "School",
+  "Public building",
+  "Bathroom on the route to Las Vegas",
+  "Other")) { d.type = it }
                 Field("Category", d.type) { d.type = it }
                 Choice("Area", d.area, areas) { d.area = it }
                 Choice("Access", d.access, listOf("Public access", "Customers only", "Ask staff")) {
@@ -281,6 +318,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                         }
                     }
                 }
+            Field("Facility description and entrance directions (optional)", d.facilityNote, 3) { d.facilityNote = it }
             Field("Optional comment", d.notes, 5) { d.notes = it }
         }
         Panel {
@@ -362,9 +400,28 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                             result.s("status") !in listOf("pending", "received")
                     )
                         throw Problem("Receipt not confirmed. Retry this draft.")
+                    if(d.autosave) { d.autosave=false; file.delete() }
                     done()
                 }
             }
         }
     }
+}
+
+fun draftFile(context: android.content.Context, user:String?):java.io.File {
+    val file=java.io.File(context.cacheDir,"review-"+(user?:"guest")+".json")
+    if(file.exists() && file.lastModified() < System.currentTimeMillis()-604800000L) file.delete()
+    return file
+}
+fun Draft.persist(file:java.io.File) {
+    val data=json("id" to id,"receipt" to receipt,"venue" to venue,"room" to room,"property" to property,"address" to address,"area" to area,"type" to type,"access" to access,"location" to location,"gender" to gender,"name" to name,"facilityNote" to facilityNote,"notes" to notes,"visited" to visited.toString(),"rating" to rating,"tags" to JSONArray(tags),"captions" to JSONArray(captions),"images" to JSONArray(images.map { android.util.Base64.encodeToString(it,android.util.Base64.NO_WRAP) }))
+    val atomic=android.util.AtomicFile(file)
+    val stream=atomic.startWrite()
+    try{stream.write(data.toString().toByteArray());atomic.finishWrite(stream)}catch(e:Exception){atomic.failWrite(stream);throw e}
+}
+fun Draft.restore(file:java.io.File) {
+    val data=JSONObject(file.readText())
+    id=data.s("id");receipt=data.s("receipt");venue=data.s("venue");room=data.s("room");property=data.s("property");address=data.s("address");area=data.s("area");type=data.s("type");access=data.s("access");location=data.s("location");gender=data.s("gender");name=data.s("name");facilityNote=data.s("facilityNote");notes=data.s("notes");visited=LocalDate.parse(data.s("visited"));rating=data.optInt("rating");tags=data.strings("tags")
+    captions=data.strings("captions");images=data.strings("images").map { android.util.Base64.decode(it,android.util.Base64.NO_WRAP) }
+    consent=false;autosave=true
 }

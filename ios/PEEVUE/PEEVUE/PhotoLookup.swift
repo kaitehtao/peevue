@@ -12,6 +12,10 @@ struct NearbyPlace: Identifiable, Equatable {
   var outsideVegas = false
   static func categoryFor(_ kind: MKPointOfInterestCategory?) -> String? {
     switch kind {
+    case .park: return "Park or trailhead"
+    case .publicTransport: return "Train or bus station"
+    case .beach: return "Beach"
+    case .stadium: return "Stadium or arena"
     case .restaurant: return "Restaurant"
     case .cafe: return "Café"
     case .hotel: return "Hotel & lounge"
@@ -20,13 +24,13 @@ struct NearbyPlace: Identifiable, Equatable {
     case .airport: return "Airport"
     case .gasStation: return "Gas station"
     case .bakery: return "Bakery"
-    case .park: return "Park"
+
     case .library: return "Library"
     case .museum: return "Museum"
     case .brewery: return "Brewery"
     case .hospital: return "Hospital"
     case .fitnessCenter: return "Gym"
-    case .stadium: return "Stadium"
+
     default: return nil
     }
   }

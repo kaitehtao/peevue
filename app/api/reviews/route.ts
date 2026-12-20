@@ -1,3 +1,5 @@
+import {facilityData} from "@/lib/facility-store";
+import {flags,hoursLabel} from "@/lib/facility";
 import {publicDirectory} from "@/lib/public-directory";
 import { contributorStatus } from "@/lib/contributor";
 import { withAddressPin } from "@/lib/automatic-location";
@@ -20,7 +22,8 @@ export async function GET() {
     if (!configured())
       return json({ reviews: [], venues: [], contributionsEnabled: false });
     const db = service();
-    const {reviews,venues,bathrooms}=await publicDirectory();
+    const {reviews,venues,bathrooms,roots}=await publicDirectory();
+    const {profiles:details,pins,owners,replies,cleaned}=await facilityData(roots);
     const authors=[...new Set(reviews.map(r=>r.user_id).filter(Boolean))];
     const profiles=authors.length?await db.from("member_profiles").select("user_id").eq("is_public",true).in("user_id",authors):{data:[],error:null};
     if(profiles.error)throw profiles.error;
@@ -29,7 +32,7 @@ export async function GET() {
       contributionsEnabled: true,
       reviews: reviews.map((r) => ({
         id: r.id,
-        venueId: r.venue_id,
+        venueId: r.venue_id, response:replies.get(r.id),
         bathroomId: r.bathroom_id,
         name: r.display_name,
         profileId: publicAuthors.has(r.user_id)?r.user_id:null,
@@ -43,13 +46,16 @@ export async function GET() {
       venues: venues!.map((v) => {
         const rs = reviews.filter((r) => r.venue_id === v.id);
         return {
-          ...v,
+          ...v,...pins.get(v.id),
+          facility:details.get(v.id),hoursLabel:hoursLabel(details.get(v.id)),ownerVerified:owners.has(v.id),cleaned:cleaned.get(v.id),
+          lastVisit:rs.map(r=>r.visited).sort().at(-1),
+          features:flags({...v,bathrooms:bathrooms.filter(b=>b.venue_id===v.id)},details.get(v.id)).filter(f=>f!=="No code"||!rs.some(r=>r.passcode)),
           yelpUrl: v.yelp_url,
           bathrooms: bathrooms!.filter(b=>b.venue_id===v.id).map(b=>{
             const br = rs.filter(r=>r.bathroom_id===b.id);
             return {id:b.id,venueId:v.id,location:b.location,gender:b.gender,count:br.length,score:br.reduce((n,r)=>n+r.rating,0)/br.length,photos:br.flatMap(r=>r.photo_keys.map((k:string)=>"/api/photos/"+k))};
           }),
-          locationSource: v.location_source,
+          locationSource: pins.has(v.id)?"manual":v.location_source,
           score: rs.reduce((n, r) => n + r.rating, 0) / rs.length,
           count: rs.length,
           photos: rs.flatMap((r) =>

@@ -1,4 +1,5 @@
 "use client";
+import {FacilityQueue} from "@/components/community/places";
 import { LocationTools } from "@/components/community/location-tools";
 import { batchEligible } from "@/lib/moderation";
 import { PhotoCheck } from "@/components/social/photo-check";
@@ -292,7 +293,7 @@ export default function Admin() {
             </div>
             {status==="pending" && <p>Batch approval is for checked text reviews at existing bathrooms. Review photos, door codes and place changes individually.</p>}
           </section>
-          <LocationTools/>
+          <FacilityQueue/><LocationTools/>
           <details><summary>Community reports</summary><AdminReports/></details>
         </>}
         {busy ? (

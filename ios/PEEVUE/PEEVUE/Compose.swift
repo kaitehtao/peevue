@@ -66,6 +66,9 @@ struct Compose: View {
   @State private var selection: [PhotosPickerItem] = []
   @State private var warning: String?
   @State private var discard = false
+  @State private var autosave = false
+  @State private var restored: Draft?
+  @State private var draftOwner = "guest"
   @State private var submitted = false
   @Environment(\.dismiss) private var dismiss
   let labels = [
@@ -84,6 +87,7 @@ struct Compose: View {
   var body: some View {
     NavigationStack {
       Form {
+        draftControls
         photos
         venueFields
         reviewFields
@@ -108,8 +112,8 @@ struct Compose: View {
             Text("Select a place or enter its name and address.").font(.footnote)
           }
           if draft.rating > 0 {
-            Text(draft.reviewBody).font(.callout)
-            if draft.reviewBody.utf16.count > 1500 {
+            Text(draft.captioned).font(.callout)
+            if draft.captioned.utf16.count > 1500 {
               Text("Shorten the review to 1,500 characters.").foregroundStyle(.red)
             }
           }
@@ -149,7 +153,8 @@ struct Compose: View {
       .interactiveDismissDisabled()
       .confirmationDialog("Discard this review?", isPresented: $discard, titleVisibility: .visible)
       {
-        Button("Discard review", role: .destructive) { dismiss() }
+        Button("Discard review", role: .destructive) { if autosave { clearDraft() };dismiss() }
+        if autosave { Button("Save for later") { do {try draft.save(draftOwner);dismiss()}catch{warning="Could not save draft."} } }
       }
       .alert(
         "Check your review",
@@ -178,6 +183,8 @@ struct Compose: View {
         }.ignoresSafeArea()
       }
       .task {
+        draftOwner = account.session?.user.id ?? "guest"
+        if !autosave { restored = Draft.resume(draftOwner) }
         if account.session != nil {
           Task {
             if let result: ProfileResponse = try? await account.fetchMember(.profile),
@@ -203,6 +210,28 @@ struct Compose: View {
     }
   }
 
+  func clearDraft() {
+    autosave = false
+    restored = nil
+    try? FileManager.default.removeItem(at:Draft.file(draftOwner))
+  }
+  private var draftControls: some View {
+    Section {
+      if let saved = restored {
+        Button("Resume saved review") { draft = saved; restored = nil; autosave = true }
+        Button("Delete saved draft",role:.destructive) { clearDraft() }
+      } else {
+        Toggle("Auto-save this draft on device",isOn:$autosave)
+          .onChange(of:autosave) { _, enabled in if !enabled {clearDraft()} }
+        Text("Includes photos. Guest drafts can be opened by anyone using this app. Available for up to 7 days.").font(.caption)
+      }
+    }.task(id:draft) {
+      guard autosave && !submitted else {return}
+      try? await Task.sleep(for:.milliseconds(400))
+      guard !Task.isCancelled && autosave && !submitted else {return}
+      do {try draft.save(draftOwner)}catch{warning="Could not save draft."}
+    }.onChange(of:autosave) { _,enabled in if enabled {try? draft.save(draftOwner)} }
+  }
   private var photos: some View {
     Section {
       if !draft.photos.isEmpty {
@@ -214,6 +243,7 @@ struct Compose: View {
                   .clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                   .overlay(alignment: .topTrailing) {
                     Button {
+                      draft.captions.remove(at:i);draft.captions.append("")
                       draft.photos.remove(at: i)
                     } label: {
                       Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
@@ -224,6 +254,9 @@ struct Compose: View {
             }
           }
         }
+      }
+      ForEach(draft.photos.indices,id:\.self) { i in
+        TextField("Caption for photo "+String(i+1),text:$draft.captions[i])
       }
       if draft.photos.count < 5 {
         HStack {
@@ -251,7 +284,7 @@ struct Compose: View {
       Text("Photos · \(draft.photos.count) of 5")
     } footer: {
       Text(
-        "If no place is selected, taking a photo uses Apple Maps to find nearby businesses. Only photograph empty restrooms where allowed. Check mirrors and reflections. Don’t include people or personal information."
+        "If no place is selected, taking a photo uses Apple Maps to find nearby facilities. Only photograph empty restrooms where allowed. Check mirrors and reflections. Don’t include people or personal information."
       )
     }
   }
@@ -259,7 +292,7 @@ struct Compose: View {
     if lookup.searching {
       HStack {
         ProgressView()
-        Text("Finding nearby businesses…")
+        Text("Finding nearby facilities…")
         Spacer()
         Button("Stop") { lookup.finish() }.buttonStyle(.borderless)
       }
@@ -280,13 +313,13 @@ struct Compose: View {
         } label: {
           Label("Choose a nearby place", systemImage: "location.fill")
         }
-        Text("Check the business and address. Several places may share a building.")
+        Text("Check the facility and address. Several places may share a building.")
           .font(.footnote).foregroundStyle(.secondary)
       } else if draft.needsPlace {
         Button {
           lookup.start(venues)
         } label: {
-          Label("Find nearby businesses", systemImage: "location")
+          Label("Find nearby facilities", systemImage: "location")
         }
       }
     }
@@ -304,10 +337,11 @@ struct Compose: View {
   private var venueFields: some View {
     Section("Place") {
       nearby
-      Picker("Property", selection: $draft.venueID) {
+      Picker("Facility", selection: $draft.venueID) {
         Text("Add a new place").tag("")
         ForEach(venues) { venue in Text(venue.name + " · " + venue.address).tag(venue.id) }
       }.pickerStyle(.navigationLink).onChange(of: draft.venueID) { _, _ in
+        if place?.bathrooms.contains(where: { $0.id == draft.bathroomID }) == true { return }
         if !draft.bathroomID.isEmpty { draft.location = "" }
         draft.bathroomID = ""
         draft.consent = false
@@ -316,7 +350,7 @@ struct Compose: View {
         Text(place.name).bold()
         Text(place.address).font(.subheadline)
       } else {
-        TextField("Property name", text: $draft.property)
+        TextField("Facility or landmark name", text: $draft.property)
         TextField("Full street address, city and state", text: $draft.address, axis: .vertical)
         if !existingPlaces.isEmpty {
           Text("Is this your location? Check the address and suite.").font(.subheadline)
@@ -344,7 +378,21 @@ struct Compose: View {
               ], id: \.self
             ) { Text($0) }
           }
-          TextField("Category", text: $draft.category)
+          Menu("Choose a facility type") {
+            ForEach(["Public restroom","Park or trailhead","Rest area","Gas station","Library","Community center","Shopping center","Grocery store","Retail store","Airport","Train or bus station","Hospital or clinic","Museum","Stadium or arena","Recreation center","Beach","Campground","Government office","University","Place of worship","Casino","Theater","Visitor center","Truck stop","Restaurant",
+  "Café",
+  "Hotel & lounge",
+  "Condo",
+  "Apartment",
+  "Home",
+  "School",
+  "Public building",
+  "Bathroom on the route to Las Vegas",
+  "Other"], id: \.self) { kind in
+              Button(kind) { draft.category = kind }
+            }
+          }
+          TextField("Facility type or custom category", text: $draft.category)
           Picker("Access", selection: $draft.access) {
             ForEach(["Public access", "Customers only", "Ask staff"], id: \.self) { Text($0) }
           }
@@ -418,6 +466,7 @@ struct Compose: View {
           }.buttonStyle(.borderless).accessibilityAddTraits(selected ? .isSelected : [])
         }
       }
+      TextField("Facility description and entrance directions (optional)", text: $draft.facilityNote, axis: .vertical)
       TextField("Optional comment", text: $draft.notes, axis: .vertical).lineLimit(1...6)
     }
   }
@@ -453,6 +502,7 @@ struct Compose: View {
     do {
       let token = try await account.token()
       try await API.send(draft, token: token)
+      if autosave { clearDraft() }
       submitted = true
       dismiss()
     } catch { warning = error.localizedDescription }

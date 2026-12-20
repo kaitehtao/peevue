@@ -7,6 +7,7 @@ import {
   service,
   user,
 } from "@/lib/supabase-server";
+import {eraseFacilityAccount} from "@/lib/facility-store";
 import { deleteOwnAccount, freshLogin } from "@/lib/delete-account";
 
 export async function POST(request: Request) {
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
         401,
         "For security, sign out and sign back in, then confirm deletion within 15 minutes.",
       );
+    await eraseFacilityAccount(who.id);
     await deleteOwnAccount(service(), who.id);
     return json({ deleted: true });
   } catch (e) {

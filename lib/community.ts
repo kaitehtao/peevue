@@ -1,6 +1,6 @@
 import { z } from "zod";
 export const placeTypes = [
-  "Restaurant",
+  "Public restroom","Park or trailhead","Rest area","Gas station","Library","Community center","Shopping center","Grocery store","Retail store","Airport","Train or bus station","Hospital or clinic","Museum","Stadium or arena","Recreation center","Beach","Campground","Government office","University","Place of worship","Casino","Theater","Visitor center","Truck stop","Restaurant",
   "Café",
   "Hotel & lounge",
   "Condo",
@@ -8,7 +8,6 @@ export const placeTypes = [
   "Home",
   "School",
   "Public building",
-  "Public restroom",
   "Bathroom on the route to Las Vegas",
   "Other",
 ] as const;
@@ -120,6 +119,12 @@ export const submissionSchema = z
   .refine(v => !v.bathroomId || !!v.venueId, "Choose the bathroom’s property.");
 export type VenueInput = z.infer<typeof venueSchema>;
 export type Venue = VenueInput & {
+  facility?:import("./facility").Facility;
+  features?:string[];
+  lastVisit?:string;
+  ownerVerified?:boolean;
+  cleaned?:string;
+
   id: string;
   bathrooms: Bathroom[];
   score: number;
@@ -127,6 +132,7 @@ export type Venue = VenueInput & {
   photos: string[];
 };
 export type Review = {
+  response?:string;
   profileId?: string | null;
   id: string;
   venueId: string | null;

@@ -183,6 +183,7 @@ fun Choice(label: String, selected: String, items: List<String>, choose: (String
 
 @Composable
 fun App(store: Store) {
+    val draftContext=LocalContext.current
     var route by rememberSaveable { mutableStateOf("Explore") }
     var origin by rememberSaveable { mutableStateOf("Explore") }
     var id by rememberSaveable { mutableStateOf("") }
@@ -248,6 +249,7 @@ fun App(store: Store) {
             text = { Text("The photos and text in your draft will be lost.") },
             confirmButton = {
                 TextButton({
+                    if(store.draft?.autosave==true) draftFile(draftContext,store.user).delete()
                     store.draft = null
                     discard = false
                     route = origin
@@ -255,7 +257,14 @@ fun App(store: Store) {
                     Text("Discard")
                 }
             },
-            dismissButton = { TextButton({ discard = false }) { Text("Keep editing") } },
+            dismissButton = { Column {
+              TextButton({ discard = false }) { Text("Keep editing") }
+              if(store.draft?.autosave==true) TextButton({
+                runCatching { store.draft?.persist(draftFile(draftContext,store.user)) }
+                  .onSuccess {store.draft=null;discard=false;route=origin}
+                  .onFailure {store.notice="Could not save draft."}
+              }) { Text("Save for later") }
+            } },
         )
     Scaffold(
         modifier = Modifier.imePadding(),
@@ -358,6 +367,11 @@ fun Explore(store: Store, select: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var favorites by rememberSaveable { mutableStateOf(false) }
     var map by rememberSaveable { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var needs by remember { mutableStateOf(setOf<String>()) }
+    var minimum by remember { mutableIntStateOf(0) }
+    var urgent by remember { mutableStateOf(false) }
+    var filters by remember { mutableStateOf(false) }
     val pos = store.position
     fun meters(v: JSONObject) =
         pos?.let { distance(it, v.optDouble("latitude"), v.optDouble("longitude")) }
@@ -367,9 +381,11 @@ fun Explore(store: Store, select: (String) -> Unit) {
             .rows("venues")
             .filter { v ->
                 (!favorites || v.s("id") in store.saved) &&
-                    listOf("name", "address", "area", "type").any {
+                    v.optDouble("score") >= minimum && v.strings("features").containsAll(needs) &&
+                    (!urgent || (pos != null && meters(v).isFinite() && meters(v) < Float.MAX_VALUE && v.optJSONObject("facility")?.optBoolean("closed") != true)) &&
+                    (v.optJSONObject("facility")?.let { it.s("description").contains(query.trim(),true) || it.s("city").contains(query.trim(),true) } == true || listOf("name", "address", "area", "type").any {
                         v.s(it).contains(query.trim(), true)
-                    }
+                    })
             }
             .sortedBy { meters(it) }
     Column(Modifier.padding(horizontal = 15.dp)) {
@@ -378,6 +394,34 @@ fun Explore(store: Store, select: (String) -> Unit) {
                 store.position = it
                 map = false
             }
+        val find = locationAction(store) { fix ->
+            if (fix.accuracy > 1000) store.notice = "Location too approximate. Search by address."
+            else {
+                store.position = fix
+                urgent = true
+                favorites = false
+                query = ""
+                map = false
+                store.reload()
+            }
+        }
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Button(onClick=find) { Text("I Need to Go!") }
+            TextButton({filters=true}) { Text("Filters (" + (needs.size + if(minimum>0) 1 else 0) + ")") }
+            if(urgent) TextButton({urgent=false}) {Text("Exit")}
+        }
+        if(filters) AlertDialog(onDismissRequest={filters=false},title={Text("Restroom requirements")},text={
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                listOf("Open now","Public access","Free","No purchase","Accessible","Changing table","Family","All-gender","No code").forEach { need ->
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Checkbox(need in needs,{needs=if(it) needs+need else needs-need})
+                        Text(need)
+                    }
+                }
+                Choice("Minimum rating",minimum.toString(),listOf("0","2","3","4","5")){minimum=it.toInt()}
+                TextButton({ctx.open("$SITE/account")}) {Text("Badges and city leaders")}
+            }
+        },confirmButton={TextButton({filters=false}){Text("Apply")}},dismissButton={TextButton({needs=emptySet();minimum=0;urgent=false}){Text("Reset")}})
         Field("Search places or neighborhoods", query) { query = it }
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
@@ -386,7 +430,7 @@ fun Explore(store: Store, select: (String) -> Unit) {
         ) {
             FilterChip(
                 pos != null,
-                { if (pos == null) locate() else store.position = null },
+                { if (pos == null) locate() else {store.position = null; urgent=false} },
                 { Text("Near me") },
             )
             FilterChip(favorites, { favorites = !favorites }, { Text("Saved") })
@@ -526,10 +570,30 @@ fun MapPanel(venues: List<JSONObject>, select: (String) -> Unit) {
 fun Details(store: Store, v: JSONObject, review: () -> Unit) {
     val ctx = LocalContext.current
     val id = v.s("id")
+    var sort by remember { mutableStateOf("Newest") }
     Page {
         Heading(v.s("name"))
         Hint(v.s("type") + " · " + v.s("access"))
         Text(v.s("address"))
+        v.optJSONObject("facility")?.let { Text(it.s("description")); if(it.optBoolean("closed")) Text("Reported closed") }
+        Hint(v.s("hoursLabel").ifBlank { "Hours unknown" })
+        Hint(v.strings("features").joinToString(" · ") + " · Last visit " + v.s("lastVisit"))
+        if(v.s("cleaned").isNotBlank()) Hint("Manager reported cleaning " + v.s("cleaned"))
+        TextButton({ctx.open("$SITE/?place=$id")}) {Text("Update details or claim facility")}
+        TextButton({ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type="text/plain";putExtra(Intent.EXTRA_TEXT,"$SITE/bathrooms/$id") },"Share facility"))}) {Text("Share")}
+        store.position?.let { origin ->
+            val miles=distance(origin,v.optDouble("latitude"),v.optDouble("longitude"))/1609.344
+            if(miles.isFinite() && miles<15000) {
+                Hint("Straight-line estimates · check actual time in Maps")
+                Row {
+                    listOf("walking" to 3,"driving" to 22).forEach { (mode,speed) ->
+                        TextButton({ctx.open("https://www.google.com/maps/dir/?api=1&destination="+v.s("latitude")+","+v.s("longitude")+"&travelmode="+mode)}) {
+                            Text(mode+" ~"+maxOf(1,kotlin.math.ceil(miles*60/speed).toInt())+" min")
+                        }
+                    }
+                }
+            }
+        }
         Row {
             TextButton({ store.toggle(id) }) {
                 Text(if (id in store.saved) "♥ Saved" else "♡ Save")
@@ -546,7 +610,8 @@ fun Details(store: Store, v: JSONObject, review: () -> Unit) {
         }
         if (store.feed.optBoolean("contributionsEnabled"))
             Action("Review this place", action = review)
-        store.visible(id).forEach { r ->
+        Choice("Review order",sort,listOf("Newest","Highest","Lowest")){sort=it}
+        store.visible(id).sortedByDescending { when(sort) { "Highest" -> it.optInt("rating"); "Lowest" -> -it.optInt("rating"); else -> it.s("visited").replace("-","").toIntOrNull() ?: 0 } }.forEach { r ->
             Panel {
                 Text(r.s("name") + "  ·  ★ " + r.s("rating") + "/5", fontWeight = FontWeight.Bold)
                 Hint(
@@ -558,6 +623,7 @@ fun Details(store: Store, v: JSONObject, review: () -> Unit) {
                             .orEmpty()
                 )
                 Text(r.s("body"))
+                if(r.s("response").isNotBlank()) Hint("Facility manager · "+r.s("response"))
                 r.strings("photos").forEach {
                     Picture(it, "Review photo", Modifier.fillMaxWidth().height(235.dp))
                 }

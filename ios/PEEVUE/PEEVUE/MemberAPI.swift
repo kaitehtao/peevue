@@ -42,12 +42,15 @@ struct Mailbox: Decodable {
 
 enum MemberEndpoint: String {
   case me, profile, messages, social, members, admin
+  case contributors = "admin/contributors"
+  case locations = "admin/locations"
   case activity = "me/activity"
   case edit = "reviews/edit"
   func request() -> URLRequest {
     var r = URLRequest(
       url: API.site.appending(path: "api/" + rawValue), cachePolicy: .reloadIgnoringLocalCacheData,
       timeoutInterval: 25)
+    if self == .locations { r.url = r.url?.appending(queryItems:[URLQueryItem(name:"tools",value:"1")]) }
     if self == .admin { r.url = r.url?.appending(queryItems: [URLQueryItem(name:"view",value:"mobile")]) }
     r.httpShouldHandleCookies = false
     r.setValue(API.site.absoluteString, forHTTPHeaderField: "Origin")
@@ -83,7 +86,7 @@ private struct ServerReply: Decodable {
 }
 extension Account {
   private static let privateSession = URLSession(configuration: .ephemeral)
-  private func memberData(_ request: URLRequest) async throws -> Data {
+  func memberData(_ request: URLRequest) async throws -> Data {
     guard let id = session?.user.id, let bearer = try await token(), session?.user.id == id else {
       throw API.Failure("Sign in to continue.")
     }

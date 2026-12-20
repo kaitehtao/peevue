@@ -2,6 +2,7 @@ import SwiftUI
 
 private struct ActivitySummary: Decodable {
   struct Result: Decodable { let status, updated_at: String }
+  let notices: [String]?
   let standing: String?
   let isAdmin: Bool
   let pending: Int
@@ -15,6 +16,7 @@ struct ReviewActivity: View {
   @State private var refresh = 0
   var body: some View {
     VStack(alignment:.leading, spacing:8) {
+      ForEach(summary?.notices ?? [],id: \.self) { Text($0).font(.subheadline) }
       if summary?.standing == "trusted" { Label("Trusted contributor",systemImage:"star.fill") }
       if summary?.standing == "paused" { Text("Contributions paused. Contact PEEVUE support.") }
       if let latest = summary?.latest {
@@ -78,6 +80,7 @@ private struct ModerationQueue: View {
         }
       } else if error == nil { ProgressView() }
       Button("Refresh queue") { Task { await load() } }
+      NavigationLink("Directory tools and reports") { DirectoryTools() }
       Link("Community reports · Web sign-in",destination:API.site.appending(path:"account"))
       Link("Full moderation tools · Web sign-in",destination:API.site.appending(path:"admin"))
     }.navigationTitle("Admin").task { await load() }.refreshable { await load() }
@@ -172,5 +175,122 @@ private struct InspectReview: View {
       dismiss()
       finished(status == "approved" ? "Review published." : "Review rejected.")
     } catch { self.error = error.localizedDescription }
+  }
+}
+
+private struct DirectoryTools: View {
+  struct Option: Decodable, Identifiable {
+    let id, label: String
+    let parent: String?
+  }
+  struct Tool: Decodable {
+    let kind, title: String
+    let sources, targets: [Option]
+  }
+  struct Issue: Decodable { let label: String; let member: String? }
+  struct DataSet: Decodable {
+    let version: Int
+    let stats: String
+    let tools: [Tool]
+    let issues: [Issue]
+  }
+  @EnvironmentObject private var account: Account
+  @State private var data: DataSet?
+  @State private var kind = "venue"
+  @State private var from = ""
+  @State private var to = ""
+  @State private var confirm = false
+  @State private var message = ""
+  @State private var busy = false
+  var body: some View {
+    Form {
+      if !message.isEmpty { Text(message) }
+      Button("Refresh") { Task { await load() } }
+      if let data,let tool = data.tools.first(where: { $0.kind == kind }) {
+        Text(data.stats)
+        Picker("Action",selection:$kind) {
+          ForEach(data.tools,id:\.kind) { Text($0.title).tag($0.kind) }
+        }.onChange(of:kind) { from = ""; to = "" }
+        let source = tool.sources.first { $0.id == from }
+        let targets = tool.targets.filter {
+          $0.id != from && (kind != "room" || $0.parent == source?.parent)
+            && (kind != "move" || $0.id != source?.parent)
+        }
+        select("Source",tool.sources,$from).onChange(of:from) { to = "" }
+        if kind != "undo" { select("Destination",targets,$to) }
+        let target = targets.first { $0.id == to }
+        Button(tool.title) { confirm = true }
+          .disabled(source == nil || (kind != "undo" && target == nil))
+          .alert(tool.title,isPresented:$confirm) {
+            Button("Confirm",role:.destructive) {
+              Task { await change(data.version) }
+            }
+            Button("Cancel",role:.cancel) {}
+          } message: { Text([source?.label,target?.label].compactMap{$0}.joined(separator:" → ")) }
+        Section("Community reports") {
+          if data.issues.isEmpty { Text("No reports") }
+          ForEach(data.issues.indices,id:\.self) { i in
+            let issue = data.issues[i]
+            Text(issue.label)
+            if let member = issue.member { StandingControl(member:member).id(member) }
+          }
+        }
+      }
+    }.navigationTitle("Directory").disabled(busy).task { await load() }
+  }
+  func select(_ title:String,_ options:[Option],_ selection:Binding<String>) -> some View {
+    Picker(title,selection:selection) {
+      Text("Choose…").tag("")
+      ForEach(options) { Text($0.label).tag($0.id) }
+    }.pickerStyle(.navigationLink)
+  }
+  func load() async {
+    busy = true
+    defer { busy = false }
+    do { data = try await account.fetchMember(.locations); from = ""; to = "" }
+    catch { data = nil; message = "Unable to refresh directory." }
+  }
+  func change(_ version:Int) async {
+    busy = true
+    var req = MemberEndpoint.locations.request()
+    req.httpMethod = "POST"
+    req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+    do {
+      req.httpBody = try JSONSerialization.data(withJSONObject:["kind":kind,"source":from,"target":to,"version":version] as [String:Any])
+      try await account.saveMember(req)
+      message = "Saved"
+    } catch { message = "Unable to confirm. Check the latest directory." }
+    await load()
+  }
+}
+
+private struct StandingControl: View {
+  let member:String
+  @EnvironmentObject private var account:Account
+  @State private var confirm = false
+  @State private var label = "Check contributor"
+  @State private var status = ""
+  struct Info: Decodable { let status:String }
+  var body: some View {
+    Button(label) {
+      Task {
+        do {
+          var req = MemberEndpoint.contributors.request()
+          req.url = req.url?.appending(queryItems:[URLQueryItem(name:"member",value:member)])
+          status = try JSONDecoder().decode(Info.self,from:await account.memberData(req)).status
+          confirm = true
+        } catch { label = "Contributor unavailable · Retry" }
+      }
+    }.alert("Contribution status · "+status,isPresented:$confirm) {
+      Button(status == "paused" ? "Restore standard" : "Pause contributions",role:.destructive) {
+        Task {
+          do {
+            try await account.action(.contributors,["member":member,"expected":status,"next":status == "paused" ? "standard":"paused"])
+            label = "Updated · Check again"
+          } catch { label = "Refresh contributor" }
+        }
+      }
+      Button("Cancel",role:.cancel) {}
+    } message: { Text("Reported member · "+member) }
   }
 }

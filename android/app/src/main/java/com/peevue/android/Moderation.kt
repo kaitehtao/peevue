@@ -30,6 +30,7 @@ fun ReviewActivity(store: Store, navigate: (String) -> Unit) {
     }
     if (failed) TextButton({ version++ }) { Text("Retry review updates") }
     info?.let {
+        it.strings("notices").forEach { notice -> Hint(notice) }
         if (it.s("standing") == "trusted") Text("Trusted contributor")
         if (it.s("standing") == "paused") Hint("Contributions paused. Contact PEEVUE support.")
         it.optJSONObject("latest")?.let { latest ->
@@ -70,6 +71,7 @@ fun Moderation(store: Store) {
         item {
             Panel {
                 Heading("Moderation")
+                DirectoryTools(store)
                 if (failed) Hint("Unable to load the queue. Check access and refresh.")
                 else if (queue == null) LinearProgressIndicator()
                 else Hint("${queue?.optInt("total")} pending · Oldest first")
@@ -162,5 +164,86 @@ private fun InspectReview(store: Store, row: JSONObject, back: () -> Unit, done:
                 }, enabled = !store.busy) { Text(if (publishing) "Publish" else "Reject") }
             }
         )
+    }
+}
+
+@Composable
+private fun DirectoryTools(store: Store) {
+    var data by remember { mutableStateOf<JSONObject?>(null) }
+    var toolName by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf(false) }
+    val path = "admin/locations?tools=1"
+    TextButton({
+        if (data != null) data = null else store.run {
+            source = ""; target = ""
+            data = store.privateCall(path)
+        }
+    }) { Text(if (data == null) "Directory tools and reports" else "Close directory") }
+    val result = data ?: return
+    Hint(result.s("stats"))
+    val tools = result.rows("tools")
+    val tool = tools.firstOrNull { it.s("title") == toolName } ?: tools.first()
+    Choice("Action", tool.s("title"), tools.map { it.s("title") }) {
+        toolName = it; source = ""; target = ""
+    }
+    val kind = tool.s("kind")
+    fun JSONObject.option() = s("label") + " · " + s("id").take(8)
+    val sources = tool.rows("sources")
+    val src = sources.find { it.s("id") == source }
+    Choice("Source", src?.option() ?: "Choose", sources.map { it.option() }) { value ->
+        source = sources.first { it.option() == value }.s("id"); target = ""
+    }
+    val targets = tool.rows("targets").filter {
+        it.s("id") != source && (kind != "room" || it.s("parent") == src?.s("parent")) &&
+            (kind != "move" || it.s("id") != src?.s("parent"))
+    }
+    val dest = targets.find { it.s("id") == target }
+    if (kind != "undo" && src != null) {
+        Choice("Destination", dest?.option() ?: "Choose", targets.map { it.option() }) { value ->
+            target = targets.first { it.option() == value }.s("id")
+        }
+    }
+    if (src != null && (kind == "undo" || dest != null)) {
+        TextButton({ confirm = true }) { Text(tool.s("title")) }
+        if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+            title = { Text(tool.s("title")) },
+            text = { Text(listOfNotNull(src.option(),dest?.option()).joinToString(" → ")) },
+            confirmButton = { TextButton({
+                confirm = false
+                store.run {
+                    store.privateCall(path, json("kind" to kind,"source" to source,
+                        "target" to target,"version" to result.getInt("version")).body())
+                    data = null
+                    source = ""; target = ""
+                    data = store.privateCall(path)
+                }
+            }) { Text("Confirm") } },
+            dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
+    }
+    Heading("Community reports")
+    if (result.rows("issues").isEmpty()) Hint("No reports")
+    result.rows("issues").forEach { issue ->
+        Text(issue.s("label"))
+        val member = issue.s("member")
+        if (member.isNotBlank()) {
+            var status by remember(member) { mutableStateOf("") }
+            TextButton({ store.run {
+                status = store.privateCall("admin/contributors?member=$member").s("status")
+            } }) { Text("Check contributor") }
+            if (status.isNotBlank()) AlertDialog(onDismissRequest = { status = "" },
+                title = { Text("Contribution status · $status") },
+                text = { Text("Reported member · $member") },
+                confirmButton = { TextButton({
+                    val expected = status
+                    status = ""
+                    store.run {
+                        store.privateCall("admin/contributors", json("member" to member,
+                            "expected" to expected,"next" to if (expected == "paused") "standard" else "paused").body())
+                    }
+                }) { Text(if (status == "paused") "Restore standard" else "Pause contributions") } },
+                dismissButton = { TextButton({ status = "" }) { Text("Cancel") } })
+        }
     }
 }

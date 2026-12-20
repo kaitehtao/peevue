@@ -5,8 +5,8 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://peevue.com"),
   openGraph: {siteName:"PEEVUE",type:"website",locale:"en_US",images:[{url:"/peevue-seat-p.png",alt:"PEEVUE bathroom reviews"}]},
   twitter: {card:"summary"},
-  title: "PEEVUE · Find a cleaner bathroom in Las Vegas",
-  description: "Discover and review Las Vegas bathrooms. Community cleanliness ratings, helpful details, and photos.",
+  title: "PEEVUE · Find a clean restroom nearby",
+  description: "Discover and review restrooms at public facilities, parks, shops and more. Community cleanliness ratings, helpful details, and photos.",
   icons: {
     icon: "/peevue-seat-p.png",
     shortcut: "/peevue-seat-p.png",

@@ -15,7 +15,7 @@ export const blankVenue: VenueInput = {
   address: "",
   yelpUrl: "",
   area: "Las Vegas area",
-  type: "Restaurant",
+  type: "Public restroom",
   access: "Ask staff",
   tags: [],
   latitude: null,
@@ -122,14 +122,14 @@ export function VenueFields({
     <fieldset className="venue-fields">
       <legend>Property location</legend>
       <label>
-        Hotel, restaurant, or building name
+        Facility or landmark name
         <input
           required
           minLength={2}
           maxLength={120}
           value={value.name}
           onChange={(e) => set({ name: e.target.value })}
-          placeholder="e.g. restaurant or hotel name"
+          placeholder="e.g. Central Library, Pioneer Park, Exit 12 Rest Area"
         />
       </label>
       <p className="photo-rule">

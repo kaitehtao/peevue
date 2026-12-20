@@ -6,6 +6,10 @@ struct Feed: Decodable {
   let reviews: [Review]
   let contributionsEnabled: Bool
 }
+struct FacilityInfo: Decodable {
+  let description, city: String
+  let closed: Bool
+}
 struct Venue: Decodable, Identifiable {
   let id, name, address, area, type, access: String
   let latitude, longitude: Double?
@@ -13,13 +17,18 @@ struct Venue: Decodable, Identifiable {
   let count: Int
   let photos: [String]
   let bathrooms: [Bathroom]
+  var features: [String]?
+  var facility: FacilityInfo?
+  var lastVisit: String?
+  var hoursLabel: String?
+  var cleaned: String?
   var position: CLLocation? {
     guard let latitude, let longitude else { return nil }
     return CLLocation(latitude: latitude, longitude: longitude)
   }
   func matches(_ text: String) -> Bool {
     text.isEmpty
-      || [name, address, area, type].contains { $0.localizedCaseInsensitiveContains(text) }
+      || [name, address, area, type, facility?.description ?? "", facility?.city ?? ""].contains { $0.localizedCaseInsensitiveContains(text) }
   }
 }
 struct Bathroom: Decodable, Identifiable {
@@ -28,13 +37,14 @@ struct Bathroom: Decodable, Identifiable {
 struct Review: Decodable, Identifiable {
   let id, name, body, visited: String
   let venueId, bathroomId, profileId: String?
+  var response: String?
   let rating: Int
   let photos: [String]
 }
 
-struct Draft {
-  let id = UUID().uuidString.lowercased()
-  let receipt = UUID().uuidString.lowercased()
+struct Draft: Codable, Equatable {
+  var id = UUID().uuidString.lowercased()
+  var receipt = UUID().uuidString.lowercased()
   var venueID = ""
   var bathroomID = ""
   var location = ""
@@ -46,6 +56,7 @@ struct Draft {
   var access = "Public access"
   var name = "Guest"
   var rating = 0
+  var facilityNote = ""
   var notes = ""
   var highlights = [String]()
   static func summary(rating: Int, notes: String, highlights: [String] = []) -> String {
@@ -59,6 +70,26 @@ struct Draft {
   var visited = Date()
   var consent = false
   var photos: [Data] = []
+  var captions = [String](repeating:"",count:5)
+  var captioned: String {
+    ([reviewBody] + (facilityNote.isEmpty ? [] : ["Facility · " + facilityNote]) + photos.indices.prefix(5).compactMap { i in
+      captions[i].isEmpty ? nil : "Photo "+String(i+1)+" · "+captions[i]
+    }).joined(separator:"\n")
+  }
+  static func file(_ user:String) -> URL {
+    URL.cachesDirectory.appending(path:"review-"+user+".json")
+  }
+  static func resume(_ user:String) -> Draft? {
+    let url = file(user)
+    guard let saved = try? url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate, saved.timeIntervalSinceNow > -604800,
+      let data = try? Data(contentsOf:url),var draft = try? JSONDecoder().decode(Draft.self,from:data)
+    else { try? FileManager.default.removeItem(at:url);return nil }
+    draft.consent = false
+    return draft
+  }
+  func save(_ user:String) throws {
+    try JSONEncoder().encode(self).write(to:Self.file(user),options:[.atomic,.completeFileProtection])
+  }
 
   func valid(_ value: String, _ range: ClosedRange<Int>) -> Bool {
     range.contains(value.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count)
@@ -68,7 +99,7 @@ struct Draft {
       ? valid(property, 2...120) && valid(address, 8...250) && valid(category, 2...60)
         && bathroomID.isEmpty : true)
       && (!bathroomID.isEmpty || valid(location, 2...120))
-      && (1...5).contains(rating) && valid(name, 2...50) && valid(reviewBody, 10...1500)
+      && (1...5).contains(rating) && valid(name, 2...50) && valid(captioned, 10...1500)
       && consent && photos.count <= 5 && photos.allSatisfy { $0.count <= 2_097_152 }
   }
   func submission() throws -> Data {
@@ -78,7 +109,7 @@ struct Draft {
     date.timeZone = TimeZone(identifier: "America/Los_Angeles")
     date.dateFormat = "yyyy-MM-dd"
     var json: [String: Any] = [
-      "id": id, "name": name, "rating": rating, "body": reviewBody,
+      "id": id, "name": name, "rating": rating, "body": captioned,
       "visited": date.string(from: visited), "consent": consent, "website": "",
       "venueId": NSNull(), "venue": NSNull(), "bathroomId": NSNull(), "bathroom": NSNull(),
     ]

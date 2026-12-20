@@ -120,3 +120,13 @@ Branch `codex/mobile-moderation` starts from the Android release notes and integ
 
 - Released iOS 1.0 (6) in the United States only. Apple showed Ready for Distribution and the public product page https://apps.apple.com/us/app/peevue/id6846604238 displayed PEEVUE, Lifetopia and Free.
 - Re-archived unchanged iOS source from main 2476755 with Xcode overrides MARKETING_VERSION=1.0.1 CURRENT_PROJECT_VERSION=7. Apple processed 1.0.1 (7) and confirmed one submission, Waiting for Review. Manual release remains selected. The separate TestFlight build 1.0 (7) is not the submitted update. Check App Review before release. Bump the project version and build before the next archive.
+
+## Unified public facility release, December 19, 2026
+
+Work began on codex/public-facility-finder from d1c7ba9. The website, iOS 1.1 (8) and Android 1.1 (4) share /api/reviews and the existing Supabase directory and Cloudflare Worker. The Worker creates its additional D1 tables on first use. No production review or image migration is needed. The prior iOS 1.0.1 was Ready for Distribution and Google Play showed release 3 in Production.
+
+- The finder uses foreground location and straight-line distance. Estimates do not account for road conditions or barriers. Opening hours depend on independently approved facility profiles. Unknown details do not qualify for a required filter. Closing hours, amenities and temporary closures require contributions over time.
+- Review captions and facility directions are included in moderated review text. Optional drafts are local to the device, expire on retrieval after seven days and may disappear when storage is cleared. Test recovery and camera on physical devices before claiming device coverage.
+- Claims require external verification by another moderator. Corrected pins and manager responses can be revoked in the web queue. Use the linked web forms for facility updates, claims and opt-in ranking. Native directory tools support merges, moving reviews, undo and contributor checks. Use separate development data for end-to-end mutation tests.
+- Run npm ci on Node 22.13+, npm run typecheck, npm test and npm run build. The 53 tests include overnight hours, proximity filtering, contradictory access, custom categories and badges. Android debug tests and assembly passed. Check the latest submission status directly in each console. Apple release stays manual and Google uses existing automatic publication in the US.
+- In-app activity is separate from background notifications. Firebase currently requires Workspace two-step enrollment. Do not enable token collection or claim background delivery until sender credentials, disclosures, opt-in, logout and real device delivery have all been checked.
