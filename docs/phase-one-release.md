@@ -8,7 +8,7 @@
 |---|---|---|
 | Web and Worker | Source [278fa85](https://github.com/kaitehtao/peevue/commit/278fa85) deployed. Both domains served the reporting controls, updated privacy notice and public feed. Both returned 401 for the signed-out facility queue. | Check an authentic report after independent moderation. Use development data for test submissions. |
 | Android 1.2 (6) | US production change submitted. Play Console showed **Changes in review** and recognized the ReTrace mapping file. Managed publishing is off. | Monitor checks and automatic rollout after approval. Confirm the version available to US users. |
-| iOS 1.2 (9) | Signed App Store export for com.peevue.ios with production push entitlement. Xcode confirmed upload. | Sign in to App Store Connect, confirm processing and check 1.1 (8) before selecting 1.2 (9). Record the actual review receipt. Preserve US availability and manual release. |
+| iOS 1.2 (9) | Signed App Store export for com.peevue.ios with production push entitlement. TestFlight shows Ready to Submit. Apple approved 1.1 (8), pending developer release. | Await permission to release 1.1. Once available, create version 1.2 and select Build 9 for App Review. Record the actual review receipt. Preserve US availability and manual release. |
 | On-device testing | No available physical phones at the last connection check. | Complete the field checklist on an iPhone and an Android phone. |
 | Coverage | Three estimated gaps over 25 miles in each direction. | Confirm access in person or obtain location-specific confirmation from the operator. Keep warnings until supported. |
 
