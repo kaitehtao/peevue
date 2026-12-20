@@ -1,0 +1,45 @@
+package com.peevue.check;
+import android.app.*;
+import android.content.Intent;
+import android.os.*;
+import android.view.accessibility.AccessibilityNodeInfo;
+public class Smoke extends Instrumentation {
+  public void onCreate(Bundle args){start();}
+  AccessibilityNodeInfo find(AccessibilityNodeInfo n,String label){
+    if(n==null)return null;
+    if(label.contentEquals(String.valueOf(n.getText())) || label.contentEquals(String.valueOf(n.getContentDescription())))return n;
+    for(int i=0;i<n.getChildCount();i++){
+      AccessibilityNodeInfo child=find(n.getChild(i),label);
+      if(child!=null)return child;
+    }
+    return null;
+  }
+  String step="";
+  void verify(String label,boolean tap){
+    step=label;
+    for(int i=0;i<65;i++){
+      SystemClock.sleep(250);
+      AccessibilityNodeInfo node=find(getUiAutomation().getRootInActiveWindow(),label);
+      if(node==null)continue;
+      if(!tap)return;
+      while(node!=null){
+        if(node.isClickable() && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))return;
+        node=node.getParent();
+      }
+    }
+    throw new AssertionError(label);
+  }
+  public void onStart(){
+    Bundle out=new Bundle();
+    try{
+      startActivitySync(new Intent(Intent.ACTION_MAIN).setClassName("com.peevue.android","com.peevue.android.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      verify("I Need to Go!",false);
+      verify("Filters (0)",true);verify("Public access",false);verify("Apply",true);
+      verify("Map",true);verify("List",true);verify("Review",true);verify("Camera",false);
+      verify("Auto-save this draft on device",false);verify("Back",true);verify("Discard",true);
+      verify("Take a photo",false);
+      out.putString("verified","finder filters map list review camera autosave discard");
+      finish(Activity.RESULT_OK,out);
+    }catch(Throwable ex){out.putString("failed",step+" "+ex.getClass().getName());finish(Activity.RESULT_CANCELED,out);}
+  }
+}

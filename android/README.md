@@ -55,3 +55,13 @@ A matching `-checkdiscard` rule rejects a release if the path bridge survives
 optimization. The diagnostic checker also inspects packaged DEX files for
 references to the missing loader. If a future Compose update needs this code,
 restore the library, its keep rules and packaging together before shipping.
+
+### Optimized guest walkthrough
+
+Use a clean disposable emulator, with ANDROID_SERIAL pointing to it and the
+standard Android debug key in ANDROID_USER_HOME. Leave release signing variables
+unset. Run `./gradlew :app:assembleRelease :app:bundleRelease` and then
+`bash release-check/run.sh`. The script verifies the bundle and compares the
+DEX files, signs temporary APKs with the debug key and installs them on the test
+emulator. It checks the finder, filters, map, list and guest review controls,
+then discards the draft. It reads the public feed without sending a review.
