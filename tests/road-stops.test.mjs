@@ -57,3 +57,27 @@ test("overnight planning only lists advertised service with phone numbers and co
   assert.ok(gaps.some((g) => g.to === "Las Vegas" && g.miles > 80));
   assert.ok(roadStops.every((s) => s.source.startsWith("https://")));
 });
+
+import {offlinePlan, roadId} from "../lib/road-stops.ts";
+import {tripDirection} from "../lib/trip.ts";
+test("a same-day closure widens gaps and offline lists distinguish both sides",()=>{
+  const plan = roadPlan("north",0,end,false,false);
+  const kane = plan.rows.find(r=>r.stop.name==="Clyde V. Kane").stop;
+  const blocked = roadPlan("north",0,end,false,false,new Set([roadId(kane)]));
+  assert.ok(!blocked.gaps.some(g=>g.from===kane.name || g.to===kane.name));
+  for(const mode of ["north","south"]){
+    const current=roadPlan(mode,mode==="north"?0:end,mode==="north"?end:0,false,false);
+    const file=offlinePlan(mode,current,false,new Date(0));
+    assert.match(file,/1970-01-01/);
+    assert.match(file,/61 mi/);
+    assert.match(file,/Overnight|Confirm restroom/);
+    assert.ok(file.includes(current.rows.find(r=>r.stop.caution).stop.caution));
+  }
+});
+test("direction suggestions ignore GPS drift and remote fixes",()=>{
+  const a={...towns[2],accuracy:100},b={...towns[5],accuracy:500};
+  assert.equal(tripDirection(a,b),"north");
+  assert.equal(tripDirection(b,a),"south");
+  assert.equal(tripDirection(a,a),undefined);
+  assert.equal(tripDirection(a,{...b,latitude:40}),undefined);
+});

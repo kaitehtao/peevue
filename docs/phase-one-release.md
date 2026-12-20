@@ -7,8 +7,8 @@
 | Area | Evidence | Next check |
 |---|---|---|
 | Web and Worker | Source [278fa85](https://github.com/kaitehtao/peevue/commit/278fa85) deployed. Both domains served the reporting controls, updated privacy notice and public feed. Both returned 401 for the signed-out facility queue. | Check an authentic report after independent moderation. Use development data for test submissions. |
-| Android 1.2 (6) | US production change submitted. Play Console showed **Changes in review** and recognized the ReTrace mapping file. Managed publishing is off. | Monitor checks and automatic rollout after approval. Confirm the version available to US users. |
-| iOS 1.1 (8) | Released to the US only. App Store Connect showed Ready for Distribution. | US public listing still displayed 1.0.1 immediately after release. Recheck for 1.1. |
+| Android 1.2 (6) | US production change submitted. Play Console showed **Changes in review** and recognized the ReTrace mapping file. Managed publishing is off. | The [US listing](https://play.google.com/store/apps/details?id=com.peevue.android&gl=US&hl=en) now displays the I-15 guide release notes. Confirm rollout percentage and version code in Play Console. |
+| iOS 1.1 (8) | Released to the US only. App Store Connect showed Ready for Distribution. | Confirmed [US App Store](https://apps.apple.com/us/app/peevue/id6846604238) version 1.1 after propagation. |
 | iOS 1.2 (9) | Confirmed saved Build 9, release notes, reviewer fields and manual release. Apple confirmed 1 Item Submitted and Waiting for Review. | Monitor [App Review](https://appstoreconnect.apple.com/apps/6846604238/distribution/reviewsubmissions). Obtain approval before public release. |
 | On-device testing | No available physical phones at the last connection check. | Complete the field checklist on an iPhone and an Android phone. |
 | Coverage | Three estimated gaps over 25 miles in each direction. | Confirm access in person or obtain location-specific confirmation from the operator. Keep warnings until supported. |
@@ -56,3 +56,13 @@ On each device record the model, OS, build, result and date. Keep personal data 
 - **Baker–Jean.** [Cima Road Shell](https://find.shell.com/us/fuel/10052314-65845-cima-rd/en_US) and [Flying J in Primm](https://pilotcompany.com/locations/us/nv/jean/115-west-primm-blvd) remain leads. Check restroom hours and purchase rules at each. Community reviews near Primm do not confirm overnight availability. Check [Valley Wells construction](https://consmap.dot.ca.gov/consproject1.php?DISTEA=081J3304) before restoring directions.
 
 For a confirmed change, update the appropriate listing and the northbound and southbound assertions in `tests/road-stops.test.mjs`. Compare both route orders and keep the existing stop identifier stable so same-day reports remain attached.
+
+### Follow-up verification · December 20, 2026
+
+Both production hosts served the north, south and valley guide entry pages. Each public feed returned 39 locations, 43 reviews and 161 photos. The US Apple listing advanced from 1.0.1 to 1.1 during verification. Store receipts remain recorded above.
+
+- **Baker–Jean, both directions.** [Shell](https://find.shell.com/us/fuel/10052314-65845-cima-rd/en_US) identifies 24-hour fuel service at Cima Road. [Pilot](https://pilotcompany.com/locations/us/nv/jean/115-west-primm-blvd) identifies the Primm travel center. Neither confirms unrestricted restroom hours or purchase rules. [Caltrans project 08-1J3304](https://consmap.dot.ca.gov/consproject1.php?DISTEA=081J3304) was listed at 88% with estimated completion January 26, 2027. Construction progress does not establish reopening on either side.
+- **Bear Valley–Lenwood.** [California’s project record](https://ceqanet.lci.ca.gov/2021120062/4) describes a proposed travel center. No verified public entrance or operating restroom found.
+- **Kane–Baker.** [BLM’s route to Afton Canyon](https://www.blm.gov/visit/afton-canyon) includes three miles of graded dirt road. It remains excluded from urgent freeway recommendations.
+
+Keep all three warnings in both directions. Record dated operator confirmation or field observations before reducing any gap. The connected-device check found a previously recognized iPhone 15 Pro Max unavailable to Xcode and no authorized Android phone. Simulator results do not satisfy the hardware checklist.

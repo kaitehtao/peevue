@@ -1,14 +1,17 @@
 "use client";
 import { useState, useEffect } from "react";
-import { TodayBadge } from "./today-check";
+import { ReviewMap } from "./review-map";
+import { TodayBadge, useToday } from "./today-check";
 import { Navigation, SlidersHorizontal } from "lucide-react";
-import { nearest, requirements } from "@/lib/facility";
+import { nearest, requirements, finderStatus, bestThree } from "@/lib/facility";
 import type { Venue } from "@/lib/community";
 export function Finder({
   venues,
+  refresh,
   open,
 }: {
   venues: Venue[];
+  refresh: () => Promise<void>;
   open: (v: Venue) => void;
 }) {
   const [needs, pick] = useState<string[]>([]),
@@ -22,6 +25,24 @@ export function Finder({
     const timer = setInterval(() => tick(new Date()), 60000);
     return () => clearInterval(timer);
   }, []);
+  const today = useToday();
+  const [showMap, toggleMap] = useState(false);
+  const [loaded, ready] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("peevue.finder") || "{}");
+      if (Array.isArray(saved.needs)) pick(requirements.filter(n => saved.needs.includes(n)));
+      if ([0,2,3,4,5].includes(saved.rating)) rate(saved.rating);
+      if (saved.mode === "driving") travel("driving");
+    } catch { /* Storage is optional. */ }
+    ready(true);
+  }, []);
+  useEffect(() => {
+    if (loaded) {
+      try { localStorage.setItem("peevue.finder", JSON.stringify({needs,rating,mode})); }
+      catch { /* Private browsing may disable storage. */ }
+    }
+  }, [loaded,needs,rating,mode]);
   function find() {
     set(undefined);
     say("");
@@ -30,6 +51,7 @@ export function Finder({
         "Location is unavailable. Search for a facility or address below.",
       );
     wait(true);
+    void refresh().catch(() => say("Couldn’t refresh availability. Check listed access before leaving."));
     navigator.geolocation.getCurrentPosition(
       (p) => {
         wait(false);
@@ -48,7 +70,10 @@ export function Finder({
     );
   }
   const choices = point
-    ? nearest(venues, point, needs, rating, now).slice(0, 4)
+    ? bestThree(nearest(venues, point, needs, rating, now).filter(({v}) => {
+        const status = finderStatus(v.facility, v.access, today[v.id], now);
+        return status.kind !== "closed" && !status.avoid.some(n => needs.includes(n));
+      }))
     : [];
   return (
     <section className="goBox" aria-label="Nearest restroom">
@@ -57,7 +82,7 @@ export function Finder({
           <Navigation size={21} />
           {busy ? "Locating…" : "I Need to Go!"}
         </button>
-        <span>Nearest matching restroom · location stays on this device</span>
+        <span>Up to 3 matches · GPS stays on this device</span>
       </div>
       <details>
         <summary>
@@ -106,7 +131,7 @@ export function Finder({
           Reset requirements
         </button>
         <p>
-          Unknown details cannot satisfy a requirement. Amenities are reported
+          Filters are saved on this device. Unknown details cannot satisfy a requirement. Amenities are reported
           at facility level. Confirm the individual restroom before visiting.
         </p>
       </details>
@@ -119,7 +144,7 @@ export function Finder({
       {point && choices.length > 0 && (
         <>
           <div className="goBar">
-            <strong>Closest matches</strong>
+            <strong>Nearest by straight line</strong>
             {(["walking", "driving"] as const).map((t) => (
               <button
                 key={t}
@@ -130,47 +155,31 @@ export function Finder({
                 {t}
               </button>
             ))}
+            <button aria-expanded={showMap} onClick={()=>toggleMap(!showMap)}>{showMap ? "Hide map" : "Map matches"}</button>
             <button onClick={() => set(undefined)}>Close</button>
           </div>
+          {showMap && <ReviewMap venues={choices.map(({v})=>v)} onSelect={open} finder/>}
           {choices.map(({ v, miles }) => (
             <article key={v.id}>
               <button onClick={() => open(v)}>
                 <strong>{v.name} ↗</strong>
                 <TodayBadge id={v.id}/>
+                {!today[v.id] && <small>{finderStatus(v.facility,v.access,undefined,now).label}</small>}
                 <small>{v.address}</small>
                 <small>
                   ★ {v.score.toFixed(1)} · {v.access} · {v.type}
                 </small>
                 <small>{v.bathrooms[0]?.location}</small>
               </button>
-              <a
-                href={
-                  "https://www.google.com/maps/dir/?api=1&destination=" +
-                  v.latitude +
-                  "," +
-                  v.longitude +
-                  "&travelmode=" +
-                  mode
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
+              <div className="goLinks">
                 <b>{miles.toFixed(2)} mi</b>
-                <small>
-                  ~
-                  {Math.max(
-                    1,
-                    Math.ceil((miles * 60) / (mode === "walking" ? 3 : 22)),
-                  )}{" "}
-                  min · Directions ↗
-                </small>
-              </a>
+                <a aria-label={mode+" directions to "+v.name+" in Google Maps"} href={"https://www.google.com/maps/dir/?api=1&destination="+v.latitude+","+v.longitude+"&travelmode="+mode} target="_blank" rel="noreferrer">Google Maps ↗</a>
+                <a aria-label={mode+" directions to "+v.name+" in Apple Maps"} href={"https://maps.apple.com/?daddr="+v.latitude+","+v.longitude+"&dirflg="+(mode==="walking"?"w":"d")} target="_blank" rel="noreferrer">Apple Maps ↗</a>
+              </div>
             </article>
           ))}
           <small>
-            Estimates use straight-line distance at{" "}
-            {mode === "walking" ? 3 : 22} mph. Check the route and actual time
-            in Maps. GPS accuracy ±{Math.round(point.accuracy)} m.
+            Check travel time and route in Maps. GPS accuracy ±{Math.round(point.accuracy)} m.
           </small>
         </>
       )}

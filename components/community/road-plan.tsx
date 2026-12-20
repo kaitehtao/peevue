@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { TodayCheck } from "./today-check";
-import { roadId, roadPlan } from "@/lib/road-stops";
+import { TodayCheck, useToday } from "./today-check";
+import { offlinePlan, roadId, roadPlan } from "@/lib/road-stops";
 import { project, towns, type Point } from "@/lib/trip";
 export function RoadPlan({
   mode,
@@ -13,14 +13,28 @@ export function RoadPlan({
   manual: boolean;
 }) {
   const [night, toggle] = useState(false);
+  const reports = useToday();
+  const closed = new Set(Object.keys(reports).filter(id=>reports[id].status !== "Available"));
   const { rows, gaps } = roadPlan(
     mode,
     project(origin).at,
     mode === "north" ? towns[towns.length - 1].at : 0,
     night,
     manual,
+    closed,
   );
+  function download() {
+    const included = rows.filter(({stop})=>!closed.has(roadId(stop)));
+    const text = offlinePlan(mode,{rows:included,gaps},night,new Date());
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+    link.download = "PEEVUE-I15-"+mode+".txt";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }
   return (
+    <>
+    {gaps[0] && <p><strong>Plan ahead · ~{gaps[0].miles} mi gap</strong> · {gaps[0].from} → {gaps[0].to}</p>}
     <details className="roadPlan">
       <summary>
         Plan breaks · {rows.length} stops · {gaps.length} gaps over 25 mi
@@ -49,6 +63,8 @@ export function RoadPlan({
         <strong>Overnight restroom access is unconfirmed.</strong> Call ahead.
         Fuel pumps may stay open after the store closes.
       </p>
+      <button className="secondary" onClick={download}>Save offline stop list ↓</button>
+      <p>Save a dated text file before losing service. No live updates or offline maps.</p>
       <h3>Where to plan ahead</h3>
       <p>
         Gaps between published restroom listings on this list, including the
@@ -106,7 +122,7 @@ export function RoadPlan({
             )}
             <TodayCheck id={roadId(s)} name={s.name} />
           </div>
-          {!s.caution && (
+          {!s.caution && !closed.has(roadId(s)) && (
             <a
               target="_blank"
               rel="noopener noreferrer"
@@ -121,5 +137,6 @@ export function RoadPlan({
         </article>
       ))}
     </details>
+    </>
   );
 }

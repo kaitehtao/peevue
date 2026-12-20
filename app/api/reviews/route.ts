@@ -1,5 +1,5 @@
 import {facilityData} from "@/lib/facility-store";
-import {flags,hoursLabel} from "@/lib/facility";
+import {flags,hoursLabel,finderStatus} from "@/lib/facility";
 import {publicDirectory} from "@/lib/public-directory";
 import { contributorStatus } from "@/lib/contributor";
 import { withAddressPin } from "@/lib/automatic-location";
@@ -48,6 +48,7 @@ export async function GET() {
         const rs = reviews.filter((r) => r.venue_id === v.id);
         return {
           ...v,...pins.get(v.id),
+          finder:finderStatus(details.get(v.id), v.access, today.get(v.id)),
           facility:details.get(v.id),hoursLabel:hoursLabel(details.get(v.id)),ownerVerified:owners.has(v.id),cleaned:cleaned.get(v.id),
           lastVisit:rs.map(r=>r.visited).sort().at(-1),
           features:flags({...v,bathrooms:bathrooms.filter(b=>b.venue_id===v.id)},details.get(v.id)).filter(f=>f!=="No code"||!rs.some(r=>r.passcode)),

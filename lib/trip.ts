@@ -143,3 +143,12 @@ export function ordered<T extends Point & { direction?: string }>(
         a.distance - b.distance || miles(a.p, origin) - miles(b.p, origin),
     );
 }
+
+// Compare two voluntary fixes only. Small changes can be GPS noise.
+export function tripDirection(a: Point & {accuracy:number}, b: Point & {accuracy:number}) {
+  const start = project(a), end = project(b);
+  if (start.offset > 3 || end.offset > 3 ||
+      !Number.isFinite(a.accuracy + b.accuracy) ||
+      Math.abs(end.at-start.at) < Math.max(1,(a.accuracy+b.accuracy)/1000)) return;
+  return end.at > start.at ? "north" : "south";
+}

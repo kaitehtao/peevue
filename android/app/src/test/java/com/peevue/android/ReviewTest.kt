@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReviewTest {
+    @Test fun finderHonorsReportConflictsAndClosures() {
+        val venue = json("finder" to json("kind" to "restricted","avoid" to JSONArray(listOf("Accessible","No purchase"))))
+        assertFalse(venue.allowsFinder(setOf("Accessible")))
+        assertFalse(venue.allowsFinder(setOf("No purchase")))
+        assertTrue(venue.allowsFinder(setOf("Family")))
+        assertFalse(json("finder" to json("kind" to "closed")).allowsFinder(emptySet()))
+        assertFalse(json("facility" to json("closed" to true)).allowsFinder(emptySet()))
+    }
+
     private fun valid() =
         Draft().apply {
             property = "Cafe Example"

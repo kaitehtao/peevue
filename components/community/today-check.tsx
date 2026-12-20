@@ -45,6 +45,7 @@ export function TodayProvider({
     </Today.Provider>
   );
 }
+export function useToday() { return useContext(Today); }
 export function TodayBadge({ id }: { id: string }) {
   const report = useContext(Today)[id];
   if (!report) return null;

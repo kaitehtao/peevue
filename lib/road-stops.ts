@@ -189,6 +189,7 @@ export function roadPlan(
   end: number,
   night: boolean,
   manual: boolean,
+  unavailable = new Set<string>(),
 ) {
   const sign = mode === "north" ? 1 : -1;
   const rows = roadStops
@@ -211,6 +212,7 @@ export function roadPlan(
   }
   for (const { stop, distance } of rows) {
     if (
+      unavailable.has(roadId(stop)) ||
       stop.caution ||
       stop.kind === "Directory" ||
       stop.kind === "Travel center"
@@ -230,3 +232,27 @@ export function roadId(s: RoadStop) {
   );
 }
 export const roadById = new Map(roadStops.map((s) => [roadId(s), s]));
+
+export function offlinePlan(
+  mode: "north" | "south",
+  plan: ReturnType<typeof roadPlan>,
+  night: boolean,
+  saved: Date,
+) {
+  return [
+    "PEEVUE • I-15 " + (mode === "north" ? "North to Las Vegas" : "South to Los Angeles"),
+    "Saved " + saved.toISOString() + " (UTC). Static copy. Refresh before each trip.",
+    "Approximate miles from the selected start. Check access while parked.",
+    "No live closures or navigation. Confirm restroom hours and purchase rules.",
+    night ? "24-hour businesses only. Overnight restroom access unconfirmed." : "All listed stops.",
+    "", "Estimated gaps over 25 miles",
+    ...plan.gaps.map(g => g.from+" → "+g.to+" • ~"+g.miles+" mi"),
+    "", "Stops",
+    ...plan.rows.map(({stop:s,distance}) => [
+      "~"+Math.max(0,Math.round(distance))+" mi • "+s.name,
+      s.address, s.phone, s.service, s.caution,
+      s.kind === "Directory" || s.kind === "Travel center" ? "Restroom access unconfirmed" : "",
+      s.source,
+    ].filter(Boolean).join("\n")),
+  ].join("\n\n");
+}

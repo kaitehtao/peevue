@@ -25,7 +25,9 @@ Aim for 15–25 miles between documented options. For each candidate record the 
 
 ## Phase 2 — Faster discovery and road trips
 
-**Partly available.** Improve I Need to Go from straight-line proximity to the three best reachable matches. Apply required filters before ranking, use walking or driving times, account for current closures and surface fresh reports. Preserve a labeled fallback when routing fails. Add one-tap Apple Maps or Google Maps navigation.
+**[Release candidate in testing](phase-two-finder.md).** iOS 1.3 (10) adds optional Apple Maps routing. Web and Android 1.3 (7) offer straight-line matches and directions in Maps. A dated stop list is downloadable through the shared guide.
+
+Target behavior across all platforms — improve I Need to Go from straight-line proximity to the three best reachable matches. Apply required filters before ranking, use walking or driving times, account for current closures and surface fresh reports. Preserve a labeled fallback when routing fails. Add one-tap Apple Maps or Google Maps navigation.
 
 Add a searchable map with photo previews and distinct symbols and text for recently verified, unverified and closed locations. Add optional direction detection, manual override, exit and detour estimates, advance gap warnings and downloaded stop lists that show their age offline.
 

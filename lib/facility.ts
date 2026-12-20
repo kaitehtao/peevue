@@ -161,3 +161,42 @@ export function hoursLabel(f?: Facility) {
     h.zone
   );
 }
+
+// Only pass moderated reports from the current Pacific day.
+export function finderStatus(
+  facility: Facility | undefined,
+  access: string,
+  report?: import("./today").TodayReport,
+  now = new Date(),
+) {
+  const outside = !!facility?.schedule && !isOpen(facility.schedule, now);
+  const blocked = facility?.closed ? "Closed" : outside ? "Outside listed hours" :
+    report && report.status !== "Available" ? report.status : "";
+  const restrictions: string[] = [];
+  if (report?.purchase === "Purchase required" || access === "Customers only")
+    restrictions.push("Purchase required");
+  if (report?.accessibility === "Barrier encountered") restrictions.push("Barrier reported");
+  const restricted = restrictions.length > 0 || access !== "Public access";
+  const kind: "closed" | "restricted" | "available" | "unknown" = blocked ? "closed" : restricted ? "restricted" : report ? "available" : "unknown";
+  const label = blocked || [
+    report ? "Reported available today" : "Availability unverified",
+    ...restrictions,
+    report?.cleanliness === "Needs cleaning" ? "Needs cleaning" : "",
+  ].filter(Boolean).join(" · ");
+  return { kind, label, avoid: [
+    ...(restrictions.includes("Purchase required") ? ["No purchase","Public access"] : []),
+    ...(restrictions.includes("Barrier reported") ? ["Accessible"] : []),
+  ] };
+}
+
+export function bestThree<T extends {miles:number; v:{score:number}}>(
+  candidates: T[], seconds?: (number | null)[],
+) {
+  const routed = seconds && seconds.length === candidates.length &&
+    seconds.every(t => t === null || (Number.isFinite(t) && t >= 0));
+  return candidates.flatMap((item,i) => {
+    const time = routed ? seconds[i] : undefined;
+    return time === null ? [] : [{...item, seconds:time}];
+  }).sort((a,b) => (a.seconds ?? a.miles) - (b.seconds ?? b.miles) ||
+    b.v.score - a.v.score || a.miles - b.miles).slice(0,3);
+}

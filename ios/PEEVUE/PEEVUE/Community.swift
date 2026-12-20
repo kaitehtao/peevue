@@ -18,6 +18,7 @@ struct Venue: Decodable, Identifiable {
   let photos: [String]
   let bathrooms: [Bathroom]
   var features: [String]?
+  var finder: FinderStatus?
   var facility: FacilityInfo?
   var lastVisit: String?
   var hoursLabel: String?

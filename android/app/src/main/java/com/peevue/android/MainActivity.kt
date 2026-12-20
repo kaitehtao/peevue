@@ -1,5 +1,10 @@
 package com.peevue.android
 
+import androidx.core.content.edit
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.toColorInt
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -368,26 +373,39 @@ fun Explore(store: Store, select: (String) -> Unit) {
     var favorites by rememberSaveable { mutableStateOf(false) }
     var map by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
-    var needs by remember { mutableStateOf(setOf<String>()) }
-    var minimum by remember { mutableIntStateOf(0) }
+    val prefs = remember { ctx.getSharedPreferences("finder", Context.MODE_PRIVATE) }
+    var needs by remember { mutableStateOf(prefs.getStringSet("needs", null)?.toSet().orEmpty()) }
+    var minimum by remember { mutableIntStateOf(prefs.getInt("minimum", 0)) }
+    var walk by remember { mutableStateOf(prefs.getBoolean("walk",true)) }
+    LaunchedEffect(needs,minimum,walk) {
+        prefs.edit {
+            putStringSet("needs",needs)
+            putInt("minimum",minimum)
+            putBoolean("walk",walk)
+        }
+    }
     var urgent by remember { mutableStateOf(false) }
     var filters by remember { mutableStateOf(false) }
+    LaunchedEffect(urgent) {
+        while(urgent) { delay(60000); store.reload() }
+    }
     val pos = store.position
     fun meters(v: JSONObject) =
         pos?.let { distance(it, v.optDouble("latitude"), v.optDouble("longitude")) }
             ?: Float.MAX_VALUE
-    val venues =
+    val matches =
         store.feed
             .rows("venues")
             .filter { v ->
                 (!favorites || v.s("id") in store.saved) &&
                     v.optDouble("score") >= minimum && v.strings("features").containsAll(needs) &&
-                    (!urgent || (pos != null && meters(v).isFinite() && meters(v) < Float.MAX_VALUE && v.optJSONObject("facility")?.optBoolean("closed") != true)) &&
+                    (!urgent || (pos != null && meters(v).isFinite() && meters(v) < Float.MAX_VALUE && v.allowsFinder(needs))) &&
                     (v.optJSONObject("facility")?.let { it.s("description").contains(query.trim(),true) || it.s("city").contains(query.trim(),true) } == true || listOf("name", "address", "area", "type").any {
                         v.s(it).contains(query.trim(), true)
                     })
             }
-            .sortedBy { meters(it) }
+            .sortedWith(compareBy<JSONObject> { meters(it) }.thenByDescending { it.optDouble("score") })
+    val venues = if(urgent) matches.take(3) else matches
     Column(Modifier.padding(horizontal = 15.dp)) {
         val locate =
             locationAction(store) {
@@ -406,9 +424,16 @@ fun Explore(store: Store, select: (String) -> Unit) {
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Button(onClick=find) { Text("I Need to Go!") }
+            Button(onClick={urgent=false; store.position=null; find()}) { Text("I Need to Go!") }
             TextButton({filters=true}) { Text("Filters (" + (needs.size + if(minimum>0) 1 else 0) + ")") }
             if(urgent) TextButton({urgent=false}) {Text("Exit")}
+        }
+        if (urgent) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                FilterChip(walk, {walk=true}, { Text("Walk") })
+                FilterChip(!walk, {walk=false}, { Text("Drive") })
+                Hint("Straight-line miles · Time in Maps")
+            }
         }
         if (!urgent) {
             var guide by remember { mutableStateOf(false) }
@@ -466,7 +491,7 @@ fun Explore(store: Store, select: (String) -> Unit) {
                 if (favorites) "Save a place with the heart on its detail page."
                 else "No matching places. Try another search."
             )
-        else if (map) MapPanel(venues, select)
+        else if (map) MapPanel(venues, store, select)
         else
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(venues, key = { it.s("id") }) { v ->
@@ -496,9 +521,16 @@ fun Explore(store: Store, select: (String) -> Unit) {
                             Text(v.s("name"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Hint(
                                 v.s("access") +
-                                    if (meters(v) < Float.MAX_VALUE) " · ${meters(v).toInt()} m"
+                                    if (meters(v) < Float.MAX_VALUE) " · %.2f mi".format(meters(v)/1609.344)
                                     else ""
                             )
+                            Hint(v.finderLabel())
+                            if (urgent) {
+                                val mode = if(walk) "walking" else "driving"
+                                TextButton({ctx.open("https://www.google.com/maps/dir/?api=1&destination="+v.s("latitude")+","+v.s("longitude")+"&travelmode="+mode)}) {
+                                    Text(if(walk) "Walk · Google Maps ↗" else "Drive · Google Maps ↗")
+                                }
+                            }
                             Text(
                                 "★ " +
                                     String.format(
@@ -520,9 +552,19 @@ fun Explore(store: Store, select: (String) -> Unit) {
     }
 }
 
+internal fun JSONObject.allowsFinder(needs: Set<String>): Boolean {
+    val status = optJSONObject("finder")
+    return optJSONObject("facility")?.optBoolean("closed") != true &&
+        status?.s("kind") != "closed" && status?.strings("avoid").orEmpty().none { it in needs }
+}
+
+private fun JSONObject.finderLabel(): String =
+    optJSONObject("finder")?.s("label") ?: if(optJSONObject("facility")?.optBoolean("closed")==true) "Closed" else "Availability unverified"
+
 @Composable
-fun MapPanel(venues: List<JSONObject>, select: (String) -> Unit) {
+fun MapPanel(venues: List<JSONObject>, store: Store, select: (String) -> Unit) {
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val located =
         venues.filter {
             it.optDouble("latitude").isFinite() && it.optDouble("longitude").isFinite()
@@ -544,7 +586,8 @@ fun MapPanel(venues: List<JSONObject>, select: (String) -> Unit) {
             view.onDetach()
         }
     }
-    LaunchedEffect(located.map { it.s("id") }) {
+    var preview by remember { mutableStateOf("") }
+    LaunchedEffect(located) {
         view.overlays.clear()
         val points =
             located.map { v ->
@@ -552,9 +595,28 @@ fun MapPanel(venues: List<JSONObject>, select: (String) -> Unit) {
                 view.overlays.add(
                     Marker(view).apply {
                         position = point
-                        title = v.s("name")
+                        title = v.s("name")+" · "+v.finderLabel()
+                        val (symbol,color) = when(v.optJSONObject("finder")?.s("kind")){
+                            "closed" -> "×" to "#aa2934"
+                            "available" -> "✓" to "#0b674a"
+                            "restricted" -> "!" to "#915300"
+                            else -> "?" to "#4b5960"
+                        }
+                        val bitmap = createBitmap(96,96)
+                        val canvas = android.graphics.Canvas(bitmap)
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                        paint.color = android.graphics.Color.WHITE
+                        canvas.drawCircle(48f,48f,47f,paint)
+                        paint.color = color.toColorInt()
+                        canvas.drawCircle(48f,48f,42f,paint)
+                        paint.color = android.graphics.Color.WHITE
+                        paint.textSize = 60f
+                        paint.textAlign = android.graphics.Paint.Align.CENTER
+                        canvas.drawText(symbol,48f,68f,paint)
+                        icon = bitmap.toDrawable(resources)
+                        setAnchor(0.5f,0.5f)
                         setOnMarkerClickListener { _, _ ->
-                            select(v.s("id"))
+                            preview = v.s("id")
                             true
                         }
                     }
@@ -575,7 +637,19 @@ fun MapPanel(venues: List<JSONObject>, select: (String) -> Unit) {
         }
     }
     Column {
+        Hint("✓ Available today   ! Check access   × Unavailable   ? Unknown")
         AndroidView({ view }, Modifier.weight(1f).fillMaxWidth())
+        located.find { it.s("id")==preview }?.let { v ->
+            Row(Modifier.fillMaxWidth().clickable { select(preview) }.padding(6.dp), verticalAlignment=Alignment.CenterVertically) {
+                val cover = store.visible(preview).firstNotNullOfOrNull { it.strings("photos").firstOrNull() }
+                Picture(cover ?: R.drawable.seat,v.s("name"),Modifier.size(60.dp))
+                Column(Modifier.weight(1f).padding(start=8.dp)){
+                    Text(v.s("name")+" ↗",fontWeight=FontWeight.Bold)
+                    Hint(v.finderLabel()+" · "+v.s("access"))
+                }
+                TextButton({preview=""}){Text("Close")}
+            }
+        }
         TextButton({ ctx.open("https://www.openstreetmap.org/copyright") }) {
             Text("© OpenStreetMap contributors")
         }
@@ -600,11 +674,11 @@ fun Details(store: Store, v: JSONObject, review: () -> Unit) {
         store.position?.let { origin ->
             val miles=distance(origin,v.optDouble("latitude"),v.optDouble("longitude"))/1609.344
             if(miles.isFinite() && miles<15000) {
-                Hint("Straight-line estimates · check actual time in Maps")
+                Hint("Straight-line %.2f mi · Check travel time in Maps".format(miles))
                 Row {
-                    listOf("walking" to 3,"driving" to 22).forEach { (mode,speed) ->
+                    listOf("walking","driving").forEach { mode ->
                         TextButton({ctx.open("https://www.google.com/maps/dir/?api=1&destination="+v.s("latitude")+","+v.s("longitude")+"&travelmode="+mode)}) {
-                            Text(mode+" ~"+maxOf(1,kotlin.math.ceil(miles*60/speed).toInt())+" min")
+                            Text(if (mode=="walking") "Walk ↗" else "Drive ↗")
                         }
                     }
                 }

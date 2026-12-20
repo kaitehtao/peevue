@@ -83,3 +83,25 @@ test("approved review milestones", () => {
     "PEEVUE Legend",
   ]);
 });
+
+import {finderStatus,bestThree} from "../lib/facility.ts";
+test("a closure or schedule takes priority over an available report",()=>{
+  const good = {status:"Available"};
+  const state = (profile,r) => finderStatus(profile,"Public access",r,saturday);
+  assert.equal(state({closed:true},good).kind,"closed");
+  assert.equal(state({schedule:{...friday,days:[1]}},good).kind,"closed");
+  for(const status of ["Closed","Access denied","Out of order"])
+    assert.equal(state(undefined,{status}).kind,"closed");
+  assert.equal(state(undefined,good).kind,"available");
+  assert.equal(state(undefined).kind,"unknown");
+  const restricted=state(undefined,{...good,purchase:"Purchase required",accessibility:"Barrier encountered"});
+  assert.equal(restricted.kind,"restricted");
+  assert.deepEqual(restricted.avoid,["No purchase","Public access","Accessible"]);
+});
+test("rank reachable matches by route time, never fill unreachable slots",()=>{
+  const points=[1,2,3,4,5].map(miles=>({v:{score:4},miles}));
+  const rank=times=>bestThree(points,times).map(r=>r.miles);
+  assert.deepEqual(rank([900,null,150,300,50]),[5,3,4]);
+  assert.deepEqual(rank([null,null,null,null,null]),[]);
+  for(const times of [undefined,[],[20,30,40,NaN,60]]) assert.deepEqual(rank(times),[1,2,3]);
+});

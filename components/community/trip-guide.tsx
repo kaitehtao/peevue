@@ -1,9 +1,11 @@
 "use client";
-import { TodayBadge } from "./today-check";
+import { TodayBadge, useToday } from "./today-check";
+import { finderStatus } from "@/lib/facility";
 import { RoadPlan } from "./road-plan";
 import { useEffect, useMemo, useState } from "react";
 import { CarFront } from "lucide-react";
 import {
+  tripDirection,
   miles,
   ordered,
   project,
@@ -62,10 +64,11 @@ export function TripGuide(props: Props) {
   );
 }
 function Stops({ mode, venues, open, review, status }: Props & { mode: Mode }) {
+  const today = useToday();
   const route = mode !== "vegas";
   const options = mode === "south" ? [...towns].reverse() : towns;
   const [start, choose] = useState(options[0].label),
-    [gps, locate] = useState<Point>(),
+    [gps, locate] = useState<GeolocationCoordinates>(),
     [message, say] = useState(""),
     [busy, wait] = useState(false);
   const [category, pick] = useState(""),
@@ -108,6 +111,11 @@ function Stops({ mode, venues, open, review, status }: Props & { mode: Mode }) {
           return say(
             "Outside this guide’s area. The starting point is unchanged.",
           );
+        if (route && gps) {
+          const detected = tripDirection(gps, coords);
+          if (detected && detected !== mode)
+            say("You appear to be heading "+detected+". Check the direction buttons above before choosing a stop.");
+        }
         locate(coords);
         reset();
       },
@@ -125,7 +133,7 @@ function Stops({ mode, venues, open, review, status }: Props & { mode: Mode }) {
           v.latitude == null ||
           v.longitude == null ||
           !v.count ||
-          v.facility?.closed
+          finderStatus(v.facility,v.access,today[v.id]).kind === "closed"
             ? []
             : [{ ...v, latitude: v.latitude, longitude: v.longitude }],
         ),
@@ -133,7 +141,7 @@ function Stops({ mode, venues, open, review, status }: Props & { mode: Mode }) {
         origin,
         !gps,
       ),
-    [venues, mode, origin, gps],
+    [venues, mode, origin, gps, today],
   );
   const leads = useMemo(
     () =>

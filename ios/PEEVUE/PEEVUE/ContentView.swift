@@ -65,8 +65,12 @@ struct ContentView: View {
   @State private var mapMode = false
   @State private var receipt = false
   @State private var urgent = false
-  @State private var needs = Set<String>()
-  @State private var minimum = 0
+  @State private var needs = Set(UserDefaults.standard.stringArray(forKey:"finder.needs") ?? [])
+  @AppStorage("finder.minimum") private var minimum = 0
+  @AppStorage("finder.walk") private var walk = true
+  @State private var routing = false
+  @State private var plan = TravelPlan()
+  @State private var preview: String?
   @State private var cameraFirst = false
   @Environment(\.scenePhase) private var phase
 
@@ -91,12 +95,25 @@ struct ContentView: View {
     cameraFirst = camera
     composing = true
   }
+  func routeLabel(_ key: String, _ active: TravelPlan) -> String {
+    if locator.waiting { return "Locating…" }
+    if !routing { return "Straight line · Tap mode for route times" }
+    if key != active.key { return "Checking routes · straight line for now" }
+    if active.results.values.contains(where: { $0.seconds != nil }) { return "Fastest routes among 6 nearest or fewer" }
+    return "No route times · straight line only"
+  }
   var body: some View {
-    let places = venues.filter {
+    let candidates = venues.filter {
       $0.matches(query) && (!favorites || personal.saved.contains($0.id))
         && $0.score >= Double(minimum) && needs.isSubset(of: Set($0.features ?? []))
-        && (!urgent || (locator.here != nil && $0.position != nil && $0.facility?.closed != true))
+        && (!urgent || (locator.here != nil && $0.position != nil && $0.facility?.closed != true && $0.status.allows(needs)))
     }
+    let key = urgent && routing && locator.here != nil && !candidates.isEmpty
+      ? String(locator.here!.timestamp.timeIntervalSince1970) + String(walk) + candidates.prefix(6).map(\.id).joined()
+      : ""
+    let activePlan = key == plan.key ? plan : TravelPlan()
+    let top = activePlan.ranked(candidates.map(\.id))
+    let places = urgent ? top.compactMap { id in candidates.first { $0.id == id } } : candidates
     NavigationStack {
       VStack(spacing: 0) {
         VStack(spacing: 16) {
@@ -160,7 +177,12 @@ struct ContentView: View {
           }
           if urgent {
             HStack {
-              Text(locator.waiting ? "Locating…" : "Closest matches · straight-line distance").font(.caption)
+              Menu(walk ? "Walk ▾" : "Drive ▾") {
+                Button("Walk") { walk = true }
+                Button("Drive") { walk = false }
+                Toggle("Share origin and stops with Apple Maps for route times", isOn:$routing)
+              }
+              Text(routeLabel(key, activePlan)).font(.caption)
               Button("Exit") { urgent = false }
             }
           }
@@ -217,16 +239,29 @@ struct ContentView: View {
               if let pin = venue.position {
                 Annotation(venue.name, coordinate: pin.coordinate) {
                   Button {
-                    selected = venue
+                    preview = venue.id
                   } label: {
-                    Score(value: venue.score)
+                    Text(venue.status.symbol).bold().frame(width:36,height:36)
+                      .background(venue.status.kind == "closed" ? Color.red : venue.status.kind == "available" ? Color.pine : venue.status.kind == "restricted" ? Color.orange : Color.gray, in: Circle())
+                      .foregroundStyle(.white).accessibilityLabel(venue.name + ", " + venue.status.label)
                   }
                 }
               }
             }
-          }.id(query).overlay(alignment: .top) {
+          }.id(places.map(\.id)).overlay(alignment:.bottom) {
+            if let venue = places.first(where: { $0.id == preview }) {
+              HStack {
+                Button { selected = venue } label: {
+                  VenueRow(venue:venue,here:locator.here,cover:personal.cover(for:venue,in:feed?.reviews ?? []))
+                }
+                Button("Close") { preview = nil }
+              }.padding(8).background(.regularMaterial)
+            }
+          }.overlay(alignment: .top) {
             if !places.contains(where: { $0.position != nil }) {
               Text("No map pins for these places").padding().background(.regularMaterial)
+            } else {
+              Text("✓ Today   ! Check access   × Unavailable   ? Unknown").font(.caption).padding(6).background(.regularMaterial)
             }
           }
         } else {
@@ -240,6 +275,9 @@ struct ContentView: View {
                     venue: venue, here: locator.here,
                     cover: personal.cover(for: venue, in: feed?.reviews ?? []))
                 }.buttonStyle(.plain)
+                if urgent {
+                  FinderLink(venue:venue,walk:walk,seconds:activePlan.results[venue.id]?.seconds)
+                }
               }
             }.padding(.horizontal, 18).padding(.bottom, 14)
           }.refreshable { await refresh() }.scrollDismissesKeyboard(.immediately)
@@ -287,6 +325,21 @@ struct ContentView: View {
           try? await Task.sleep(for: .seconds(5))
           inbox.banner = false
         }
+      }
+    }
+    .onChange(of: needs) { _, value in UserDefaults.standard.set(Array(value),forKey:"finder.needs") }
+    .onChange(of: locator.message) { _, message in if message != nil && locator.here == nil { urgent = false } }
+    .task(id:key) {
+      guard !key.isEmpty, let here = locator.here else { plan = TravelPlan(); return }
+      try? await Task.sleep(for:.milliseconds(300))
+      guard !Task.isCancelled else { return }
+      let updated = await TravelPlan.calculate(from:here,to:candidates,walking:walk,key:key)
+      if !Task.isCancelled { plan = updated }
+    }
+    .task(id:urgent) {
+      while urgent && !Task.isCancelled {
+        do { try await Task.sleep(for:.seconds(60)) } catch { return }
+        if phase == .active { await refresh() }
       }
     }
     .onChange(of: account.session?.user.id) { _, _ in inbox.reset() }
@@ -375,6 +428,7 @@ struct VenueRow: View {
           }
         }.foregroundStyle(Color.pine.opacity(0.82))
         Text(venue.name).font(.system(.headline, design: .rounded, weight: .bold)).lineLimit(2)
+        Text(venue.status.label).font(.caption.bold())
         Text(venue.access).font(.caption).foregroundStyle(Color.pine.opacity(0.82))
         HStack {
           Score(value: venue.score)

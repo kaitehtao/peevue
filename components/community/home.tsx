@@ -50,8 +50,8 @@ export default function Home() {
     [detail, setDetail] = useState<Venue | null>(null),
     [selectedBathroom, setSelectedBathroom] = useState("all"),
     [submission, setSubmission] = useState<{ venueId?: string; bathroomId?: string } | null>(null);
-  async function load() {
-    setLoading(true);
+  async function load(background = false) {
+    if (!background) setLoading(true);
     try {
       const r = await fetch("/api/reviews");
       const d = (await r.json()) as {
@@ -64,7 +64,7 @@ export default function Home() {
       if (!r.ok) throw new Error(d.error);
       const url=new URL(window.location.href);
       const requested=url.searchParams.get("review");
-      if(requested && d.venues.some(v=>v.id===requested)){
+      if(!background && requested && d.venues.some(v=>v.id===requested)){
         setSubmission({venueId:requested});
         url.searchParams.delete("review");
         window.history.replaceState(window.history.state,"",url);
@@ -72,11 +72,12 @@ export default function Home() {
       setVenues(d.venues);
       reports(d.today??{});
       const target=new URL(window.location.href).searchParams.get("place");
-      if(target)setDetail(d.venues.find(v=>v.id===target)??null);
+      if(!background && target)setDetail(d.venues.find(v=>v.id===target)??null);
       setReviews(d.reviews);
       setEnabled(d.contributionsEnabled);
       setLoadError("");
     } catch (e) {
+      if (background) throw e;
       setLoadError((e as Error).message);
     } finally {
       setLoading(false);
@@ -139,7 +140,7 @@ export default function Home() {
             Write a review
           </button>
         </section>
-        <Finder venues={venues} open={v=>{setSelectedBathroom("all");setDetail(v)}}/>
+        <Finder refresh={()=>load(true)} venues={venues} open={v=>{setSelectedBathroom("all");setDetail(v)}}/>
         <TripGuide venues={venues} status={loading?"Loading reviews…":loadError} open={v=>{setSelectedBathroom("all");setDetail(v)}} review={()=>start()}/>
         <form
           className="searchbar"
