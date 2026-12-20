@@ -2,6 +2,8 @@
 
 [Continue work across computers and deploy](docs/handoff.md)
 
+[Product roadmap · Phases 1–7](docs/roadmap.md) · [Phase 1 release checklist](docs/phase-one-release.md)
+
 Bathroom discovery and community cleanliness reviews, starting with Las Vegas.
 
 The public site runs on Cloudflare Workers with React/Vinext. Supabase provides accounts, PostgreSQL, and private photo storage. This repository is separate from the old private ChatGPT Sites prototype.

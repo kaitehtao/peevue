@@ -1,5 +1,7 @@
 # Continue PEEVUE on another computer
 
+Start with the [Phase 1 release record](phase-one-release.md) and the [seven-phase product roadmap](roadmap.md). Older entries below describe prior releases.
+
 Open [kaitehtao/peevue](https://github.com/kaitehtao/peevue) with GitHub access in a coding session. Ask the assistant to read AGENTS.md and this file, check the current GitHub branch and resume the latest task. A ChatGPT login alone does not transfer local files.
 
 For a new checkout, run `git clone https://github.com/kaitehtao/peevue.git`. For an existing checkout, check `git status -sb` and `git remote -v` first. On a clean main tracking this repository, run `git pull --ff-only`. If another computer has unpublished changes, preserve them on a separate branch and compare before merging. To continue a published task branch, fetch origin and switch to that branch.
@@ -177,7 +179,8 @@ Check access, hours, fees, directions and last entry on site before recording fi
 
 Staged from 0da3308. Signed-in members can report a venue or directional I-15 planning stop using the existing facility queue. Independent approval is required. Only the latest approved submission for the Pacific day is shown, without author identifiers. Midnight ends public display. Account deletion removes member records. No database migration or change to guest reviews, ratings, opening hours, or store builds. Road IDs use stop names and direction, so preserve those when renaming stops.
 
-npm ci, typecheck, 63 tests and production build passed. Isolated SQLite checks with mock authentication covered submission, approval, revocation, expiry and account deletion. Next step is production authorization, then verify the live UI and public API on both domains. Use separate member and moderator accounts for device testing.
+npm ci, typecheck, 63 tests and production build passed. Isolated SQLite checks with mock authentication covered submission, approval, revocation, expiry and account deletion. Use separate member and moderator accounts for device testing.
+
 Website release 188794f deployed via GitHub Actions 50595271507. Confirmed both production domains serve all three modes and identical map data. Checked the browser direction switch and 22 reviewed corridor listings at release. The current store submissions are unchanged.
 
 Staged on codex/las-vegas-phase-one, iOS 1.2 (9) passed 16 simulator unit tests and Android 1.2 (6) passed 5 unit tests and debug assembly. Their menus open the shared web guide. Test on real phones including precise GPS, denied access and browser return before submitting. Prioritize verifying public stops between the LA approach and Lenwood, then Yermo through Baker and Primm.
@@ -185,3 +188,11 @@ Staged on codex/las-vegas-phase-one, iOS 1.2 (9) passed 16 simulator unit tests 
 ### Phase 1 release integration
 
 Combined 7d9e8d9 and 5617ad4 on codex/phase-one-release, including the I-15 planner, member reports, iOS 1.2 (9) and Android 1.2 (6). The staged apps link to the shared web guide. Existing app versions can continue using the reviews API. Clean install, typecheck, 63 tests and production build passed. Publishing main deploys web and Worker only. Track device tests, coverage and store submissions separately.
+
+### Phase 1 deployment and submissions · December 20, 2026
+
+Release 278fa85 passed Actions 50653121691. Verified the guide, reporting controls, updated privacy page, anonymous queue denial and public API on both hosts. Opened a live northbound report form without sending any test data. No change to the existing 39 locations, 43 reviews and 161 photos was observed.
+
+Play Console showed Android 1.2 (6) under Changes in review for US production with managed publishing off. Do not upload Build 5. Xcode distribution export and upload of iOS 1.2 (9) succeeded. App Store Connect web authentication is required to confirm processing, check Build 8 and submit Build 9 for review. Keep Apple manual release. Signed binaries and symbols remain local under outputs/ios/1.2-9 and outputs/android/1.2-6 outside Git.
+
+See the [release checklist](phase-one-release.md) for outstanding physical phone and I-15 field checks. Record actual results separately from simulated tests. Phase 7 in the [roadmap](roadmap.md) is a proposal for reliability and maintenance.
