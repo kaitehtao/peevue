@@ -30,3 +30,28 @@ jarsigner -verify app/build/outputs/bundle/release/app-release.aab
 ```
 
 Check that verification actually reports a signed bundle and compare its signer with the registered upload certificate. Increment versionCode for each upload. Use Google Play internal testing first. See [Play listing and release checklist](PLAY.md).
+
+## Play crash diagnostics
+
+Starting with version code 5, release builds enable R8. After building, run
+`python3 check-diagnostics.py` from the android directory. Pass an absolute AAB path
+to check a saved bundle. The script exits nonzero if a mapping or native symbols
+are missing. Preserve the exact signed AAB and the corresponding
+`app/build/outputs/mapping/release/mapping.txt` outside Git before the next build.
+Check the map, camera, photo import, authentication and moderation on an optimized
+test build before submitting a new version.
+
+Play reads the R8 mapping from the AAB. Native symbols use the FULL setting.
+An already stripped third-party library cannot supply missing debug information.
+The four graphics-path 1.0.1 binaries in version code 4 are stripped upstream.
+Only upload symbols matched to the original build IDs. Keep the library in the app
+while Compose needs it. The previously submitted unminified version code 4
+has no R8 mapping and must never receive a later build's map.
+
+For version code 5, R8 ignores only the consumer keep rules from
+`androidx.graphics:graphics-path`. The library is still available for compilation
+and debug builds. Release packaging excludes its pre-stripped native binary.
+A matching `-checkdiscard` rule rejects a release if the path bridge survives
+optimization. The diagnostic checker also inspects packaged DEX files for
+references to the missing loader. If a future Compose update needs this code,
+restore the library, its keep rules and packaging together before shipping.
