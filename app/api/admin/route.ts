@@ -1,3 +1,4 @@
+import {notifyMembers} from "@/lib/push";
 import { suggestions } from "@/lib/location-groups";
 import { publicDirectory } from "@/lib/public-directory";
 import { withAddressPin } from "@/lib/automatic-location";
@@ -107,6 +108,10 @@ export async function POST(request: Request) {
         throw new ApiError(409, "This review has changed. Refresh the queue.");
       throw error;
     }
+    try {
+      const {data}=await service().from("community_reviews").select("user_id,venue_id").eq("id",p.id).maybeSingle();
+      if(data)await notifyMembers([data.user_id],p.status==="approved"?data.venue_id:undefined);
+    } catch { console.warn("Activity notification unavailable") }
     return json({ ok: true });
   } catch (e) {
     return failure(e);

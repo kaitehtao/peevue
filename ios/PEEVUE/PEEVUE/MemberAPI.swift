@@ -42,6 +42,7 @@ struct Mailbox: Decodable {
 
 enum MemberEndpoint: String {
   case me, profile, messages, social, members, admin
+  case alerts = "me/alerts"
   case contributors = "admin/contributors"
   case locations = "admin/locations"
   case activity = "me/activity"

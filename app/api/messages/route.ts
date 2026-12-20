@@ -1,3 +1,4 @@
+import {notifyMembers} from "@/lib/push";
 import { contributorStatus } from "@/lib/contributor";
 import {z} from 'zod';
 import {ApiError,boundedBody,failure,json,quota,sameOrigin,service,user} from '@/lib/supabase-server';
@@ -18,6 +19,7 @@ export async function POST(request:Request){try{
   if(!who!.email_confirmed_at)throw new ApiError(403,'Verify your account before messaging.');
   await quota('message:'+who!.id,30,3600);await quota('message-pair:'+who!.id+':'+p.recipient,10,3600);
   const {error}=await db.rpc('send_member_message',{p_sender:who!.id,p_recipient:p.recipient,p_body:p.body});if(error)throw new ApiError(400,'Messaging is unavailable. Both members must enable messages on their public profiles.');
+  await notifyMembers([p.recipient]).catch(()=>{});
  }else{
   const {data,error}=await db.from('member_messages').select('id,recipient').eq('id',p.id).eq('recipient',who!.id).maybeSingle();if(error)throw error;if(!data)throw new ApiError(404,'Message not found.');
   if(p.action==='read'){const {error}=await db.from('member_messages').update({read_at:new Date().toISOString()}).eq('id',p.id).eq('recipient',who!.id);if(error)throw error;}

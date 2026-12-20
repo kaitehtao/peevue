@@ -1,3 +1,4 @@
+import {notifyMembers} from "@/lib/push";
 import { sendQueueAlert, type AlertSettings } from "@/lib/review-alert";
 import { env } from "cloudflare:workers";
 import { createClient, type User } from "@supabase/supabase-js";
@@ -166,6 +167,10 @@ export async function photoUrls(keys: string[]) {
 }
 
 export async function notifyQueue() {
+  try {
+    const {data}=await service().from("administrators").select("user_id").limit(40);
+    if(data)await notifyMembers(data.map(r=>r.user_id));
+  }catch{console.warn("Moderator notification unavailable")}
   const result = await sendQueueAlert(env as AlertSettings);
   if (result === "failed") console.warn("Review alert unavailable");
 }

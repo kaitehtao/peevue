@@ -1,3 +1,4 @@
+import {notifyMembers} from "@/lib/push";
 import { z } from "zod";
 import {
   admin,
@@ -192,6 +193,14 @@ export async function POST(req: Request) {
         .run();
       if (!result.meta.changes)
         throw new ApiError(409, "Already handled. Refresh the queue.");
+      try {
+        const members=[row.author];
+        if(row.kind==="reply"&&p.state==="approved"){
+          const {data}=await service().from("community_reviews").select("user_id").eq("id",row.review).maybeSingle();
+          if(data?.user_id)members.push(data.user_id);
+        }
+        await notifyMembers(members);
+      }catch{console.warn("Activity notification unavailable")}
       return json({ ok: true });
     }
     if (p.kind === "compete" && !p.enabled) {

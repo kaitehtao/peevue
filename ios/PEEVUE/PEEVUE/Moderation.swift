@@ -16,6 +16,7 @@ struct ReviewActivity: View {
   @State private var refresh = 0
   var body: some View {
     VStack(alignment:.leading, spacing:8) {
+      AlertSettings()
       ForEach(summary?.notices ?? [],id: \.self) { Text($0).font(.subheadline) }
       if summary?.standing == "trusted" { Label("Trusted contributor",systemImage:"star.fill") }
       if summary?.standing == "paused" { Text("Contributions paused. Contact PEEVUE support.") }

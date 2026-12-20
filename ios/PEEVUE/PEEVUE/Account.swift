@@ -196,7 +196,9 @@ final class Account: NSObject, ObservableObject, ASWebAuthenticationPresentation
     }
   }
 
+  weak var notifications: NotificationDelegate?
   func signOut() {
+    if let session { notifications?.disconnect(session) }
     refreshTask?.cancel()
     let current = session
     SecItemDelete(item as CFDictionary)
