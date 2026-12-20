@@ -410,6 +410,22 @@ fun Explore(store: Store, select: (String) -> Unit) {
             TextButton({filters=true}) { Text("Filters (" + (needs.size + if(minimum>0) 1 else 0) + ")") }
             if(urgent) TextButton({urgent=false}) {Text("Exit")}
         }
+        if (!urgent) {
+            var guide by remember { mutableStateOf(false) }
+            Box {
+                TextButton({ guide = true }) { Text("I-15 & Las Vegas guide ↗") }
+                DropdownMenu(expanded = guide, onDismissRequest = { guide = false }) {
+                    listOf("north" to "I-15 North · LA to Las Vegas",
+                        "south" to "I-15 South · Las Vegas to LA",
+                        "vegas" to "Las Vegas Valley").forEach { (route, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            guide = false
+                            ctx.open("$SITE/?trip=$route")
+                        })
+                    }
+                }
+            }
+        }
         if(filters) AlertDialog(onDismissRequest={filters=false},title={Text("Restroom requirements")},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 listOf("Open now","Public access","Free","No purchase","Accessible","Changing table","Family","All-gender","No code").forEach { need ->

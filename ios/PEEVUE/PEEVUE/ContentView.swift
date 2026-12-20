@@ -149,6 +149,15 @@ struct ContentView: View {
               Link("Badges and city leaders",destination: API.site.appending(path:"account"))
             } label: { Label("Filters (\(needs.count + (minimum > 0 ? 1 : 0)))", systemImage:"slider.horizontal.3") }
           }
+          if !urgent {
+            Menu {
+              Link("I-15 North · LA to Las Vegas", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "north")]))
+              Link("I-15 South · Las Vegas to LA", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "south")]))
+              Link("Las Vegas Valley", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "vegas")]))
+            } label: {
+              Label("I-15 & Las Vegas guide ↗", systemImage: "car.fill")
+            }
+          }
           if urgent {
             HStack {
               Text(locator.waiting ? "Locating…" : "Closest matches · straight-line distance").font(.caption)

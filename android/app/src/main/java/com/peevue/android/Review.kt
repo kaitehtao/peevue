@@ -65,7 +65,7 @@ class Draft(initial: JSONObject? = null, camera: Boolean = false, display: Strin
     var address by mutableStateOf("")
     var type by mutableStateOf("Public restroom")
     var area by mutableStateOf("Las Vegas area")
-    var access by mutableStateOf("Public access")
+    var access by mutableStateOf("Ask staff")
     var room by mutableStateOf("")
     var location by mutableStateOf("")
     var gender by mutableStateOf("Not specified")
@@ -278,7 +278,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                         Text(match.s("name") + " · " + match.s("address") + " · " + match.optInt("count") + " reviews")
                     }
                 }
-                Choice("Facility type", d.type, listOf("Public restroom","Park or trailhead","Rest area","Gas station","Library","Community center","Shopping center","Grocery store","Retail store","Airport","Train or bus station","Hospital or clinic","Museum","Stadium or arena","Recreation center","Beach","Campground","Government office","University","Place of worship","Casino","Theater","Visitor center","Truck stop","Restaurant",
+                Choice("Facility type", d.type, listOf("Public restroom","Park or trailhead","Rest area","Gas station","Travel center","Office building","Casino resort","Hospital","Library","Community center","Shopping center","Grocery store","Retail store","Airport","Train or bus station","Hospital or clinic","Museum","Stadium or arena","Recreation center","Beach","Campground","Government office","University","Place of worship","Casino","Theater","Visitor center","Truck stop","Restaurant",
   "Café",
   "Hotel & lounge",
   "Condo",

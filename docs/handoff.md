@@ -137,6 +137,30 @@ Main 7dc4bb2 passed GitHub Actions run 50565697408. Both production hosts return
 
 The iOS 1.1 manual release draft is prepared. The previous finder simulator test passed. An APNs production key scoped to com.peevue.ios is registered, stored as the PEEVUE_APNS encrypted Worker secret and backed up outside Git in owner-only Application Support. App Store Connect shows Device ID and Product Interaction as linked for functionality with no tracking. Xcode needs renewed Lifetopia sign-in and a refreshed push provisioning profile before archiving and submitting. Never upload the earlier non-push archive. Verify real APNs delivery in TestFlight. Current sending is best effort, capped at 40 registrations per event, and uses generic alerts. Android push awaits Workspace MFA for Firebase.
 
+### Android diagnostics follow-up
+
+Main 6fdff9d passed Actions 50569502881 and production verification on both domains (published alerts notice, 39 places, 43 reviews, 161 photos and 401 for unauthenticated alert registration). The Apple app identifier has Push Notifications enabled. The refreshed iOS simulator suite passed 16 unit tests and one UI test. Xcode rejected the expired account session when refreshing provisioning. Android 1.1 (4) passed Google quick checks and is in review.
+
+Branch codex/android-release-diagnostics stages Android 1.1 (5) only. Five release unit tests, release lint, bundleRelease and android/check-diagnostics.py passed. Local unsigned test AAB embeds the matching R8 map and contains no native binaries or remaining graphics-path loader references. Keep downloaded and generated files out of Git. Smoke-test the optimized app on Android including API 28–33, then sign the final build and verify its own embedded mapping before any future upload. Do not attach Build 5 diagnostics to Build 4. Firebase access still requires Workspace MFA.
+
+### Android Build 5 emulator verification, December 19
+
+Google Play reports Android 1.1 (4) available on Google Play as of December 19 at 6:36 PM, with the United States as the sole target. Version 1.1 (5) on codex/android-release-diagnostics passed optimized ARM64 emulator walkthroughs on Android 13 and 16. The new android/release-check script passed again on API 33 and compared every DEX file to the unsigned AAB. This covers opening the finder filters, map, list, camera and auto-save controls and discarding a guest review. It does not test physical camera capture, geolocation accuracy, authentication, posting or push delivery. Release signing needs local Keychain access. Check the signed bundle against the tested code and prior upload certificate before submitting. No Build 5 upload yet.
+
+The shared site on main 6fdff9d passed clean Node 22.16 installation, type check, 53 tests and production build. Both hosts served 39 locations, 43 reviews and 161 photos, with 401 for anonymous moderator access. Apple 1.0.1 is Ready for Distribution. The 1.1 manual draft now describes the facility finder and Build 8 reviewer flow. Automatic signing still rejects the saved Xcode login. Refresh the Lifetopia Apple Accounts session on the Mac. Workspace MFA is still blocking Firebase.
+
+### December 19 signing verification
+
+The Android 1.1 (5) release finished signing. The local outputs/android/1.1-5/PEEVUE.aab passed jarsigner verification and check-diagnostics.py. Its upload certificate matches Build 4, DEX files match the emulator-tested bundle, and the embedded R8 map matches the archived mapping.txt. Do not commit local artifacts. Play Console still lists Build 4. Confirm the Build 5 rollout decision before submission.
+
+App Store Connect opened the 1.1 draft, but Xcode's separate sign-in still failed during archive. The Lifetopia admin account shows Sign In in Xcode and must refresh its provisioning profile for Push Notifications. Firebase still reports that the Workspace administrator must allow MFA enrollment.
+
+### Apple authentication restored December 19
+
+Xcode sign-in succeeded after correcting the account email in the sign-in sheet. Lifetopia Corp automatic provisioning, archive, App Store distribution export and upload succeeded for com.peevue.ios 1.1 (8). The export includes the production APNs entitlement. App Store Connect confirmed receipt at 22:47 local time and showed Processing. Use this uploaded build and preserve manual release. Do not re-upload the same build number. Local signed outputs remain outside Git. Check notification delivery on a physical device.
+
+Apple completed processing. App Store Connect confirmed 1 Item Submitted for iOS 1.1 (8) on December 19 and the version status changed to Waiting for Review. Manual release remains selected. No public release, TestFlight invitations or Google Play changes were made during this login retry.
+
 ### Phase 1 · Las Vegas and I-15
 
 Use /?trip=north (LA to Vegas via the I-10 approach), /?trip=south (return) or /?trip=vegas. GPS is optional and computed locally. The guide uses approximate progress along a simplified line. No live exit, traffic, opening or public access guarantees. Verify stop entrances in both directions, especially desert gaps, before claiming roadside coverage.
@@ -154,3 +178,10 @@ Check access, hours, fees, directions and last entry on site before recording fi
 Staged from 0da3308. Signed-in members can report a venue or directional I-15 planning stop using the existing facility queue. Independent approval is required. Only the latest approved submission for the Pacific day is shown, without author identifiers. Midnight ends public display. Account deletion removes member records. No database migration or change to guest reviews, ratings, opening hours, or store builds. Road IDs use stop names and direction, so preserve those when renaming stops.
 
 npm ci, typecheck, 63 tests and production build passed. Isolated SQLite checks with mock authentication covered submission, approval, revocation, expiry and account deletion. Next step is production authorization, then verify the live UI and public API on both domains. Use separate member and moderator accounts for device testing.
+Website release 188794f deployed via GitHub Actions 50595271507. Confirmed both production domains serve all three modes and identical map data. Checked the browser direction switch and 22 reviewed corridor listings at release. The current store submissions are unchanged.
+
+Staged on codex/las-vegas-phase-one, iOS 1.2 (9) passed 16 simulator unit tests and Android 1.2 (6) passed 5 unit tests and debug assembly. Their menus open the shared web guide. Test on real phones including precise GPS, denied access and browser return before submitting. Prioritize verifying public stops between the LA approach and Lenwood, then Yermo through Baker and Primm.
+
+### Phase 1 release integration
+
+Combined 7d9e8d9 and 5617ad4 on codex/phase-one-release, including the I-15 planner, member reports, iOS 1.2 (9) and Android 1.2 (6). The staged apps link to the shared web guide. Existing app versions can continue using the reviews API. Clean install, typecheck, 63 tests and production build passed. Publishing main deploys web and Worker only. Track device tests, coverage and store submissions separately.

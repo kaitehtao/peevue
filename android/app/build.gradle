@@ -11,8 +11,8 @@ android {
         applicationId 'com.peevue.android'
         minSdk 28
         targetSdk 36
-        versionCode 4
-        versionName '1.1'
+        versionCode 6
+        versionName '1.2'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
@@ -27,6 +27,13 @@ android {
     }
     buildTypes {
         release {
+            minifyEnabled true
+            // Compose includes graphics-path 1.0.1 transitively. Permit R8 to
+            // discard its unused JNI bridge, subject to the check below.
+            optimization {
+                keepRules { ignoreFrom("androidx.graphics:graphics-path") }
+            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             ndk { debugSymbolLevel 'FULL' }
             if (signingConfigs.findByName('upload')) signingConfig signingConfigs.upload
         }
@@ -54,4 +61,11 @@ dependencies {
     androidTestImplementation 'androidx.test:runner:1.7.0'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
     testImplementation 'org.json:json:20250517'
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        // proguard-rules.pro requires that all callers are discarded.
+        variant.packaging.jniLibs.excludes.add("**/libandroidx.graphics.path.so")
+    }
 }
