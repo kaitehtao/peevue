@@ -53,7 +53,7 @@ struct Draft: Codable, Equatable {
   var address = ""
   var area = "Las Vegas area"
   var category = "Public restroom"
-  var access = "Public access"
+  var access = "Ask staff"
   var name = "Guest"
   var rating = 0
   var facilityNote = ""
