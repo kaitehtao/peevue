@@ -1,0 +1,11 @@
+[out:json][timeout:120];
+(
+nwr["amenity"~"^(casino|gambling|fuel|hospital|library|community_centre|arts_centre|toilets|bus_station|townhall|theatre)$"](35.85,-115.42,36.36,-114.91);
+nwr["building"~"^(office|hospital|commercial|retail|civic)$"]["name"](35.85,-115.42,36.36,-114.91);
+nwr["shop"~"^(mall|supermarket|department_store|convenience)$"](35.85,-115.42,36.36,-114.91);
+nwr["tourism"~"^(hotel|museum|information)$"]["name"](35.85,-115.42,36.36,-114.91);
+nwr["leisure"~"^(park|stadium|sports_centre)$"]["name"](35.85,-115.42,36.36,-114.91);
+nwr["amenity"~"^(fuel|toilets|casino|hospital|library)$"](34.00,-118.28,35.95,-115.12);
+nwr["highway"~"^(rest_area|services|motorway_junction)$"](34.00,-118.28,35.95,-115.12);
+);
+out center;

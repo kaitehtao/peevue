@@ -1,4 +1,5 @@
 "use client";
+import { TripGuide } from "./trip-guide";
 import { Finder } from "./finder";
 import { FacilityTools,Community } from "./places";
 import { PhotoGallery } from "@/components/community/photo-gallery";
@@ -134,6 +135,7 @@ export default function Home() {
           </button>
         </section>
         <Finder venues={venues} open={v=>{setSelectedBathroom("all");setDetail(v)}}/>
+        <TripGuide venues={venues} status={loading?"Loading reviews…":loadError} open={v=>{setSelectedBathroom("all");setDetail(v)}} review={()=>start()}/>
         <form
           className="searchbar"
           onSubmit={(e) => {
