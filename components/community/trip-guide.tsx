@@ -1,4 +1,5 @@
 "use client";
+import { RoadPlan } from "./road-plan";
 import { useEffect, useMemo, useState } from "react";
 import { CarFront } from "lucide-react";
 import {
@@ -270,6 +271,9 @@ function Stops({ mode, venues, open, review, status }: Props & { mode: Mode }) {
         </label>
       </div>
       <p role="status">{message}</p>
+      {mode !== "vegas" && (
+        <RoadPlan mode={mode} origin={origin} manual={!gps} />
+      )}
       <h3>Reviewed restrooms · {reviewed.length}</h3>
       {status ? (
         <p>{status}</p>

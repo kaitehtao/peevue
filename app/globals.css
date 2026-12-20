@@ -144,3 +144,7 @@
 .tripGuide article>div{overflow-wrap:anywhere;min-width:0}
 .tripGuide article small{margin:4px 0}
 .tripGuide .chip{min-height:44px;white-space:normal}
+.tripGuide details.roadPlan{background:#eef7f4;color:#133f36;margin-bottom:16px}
+.roadPlan ul{list-style:disc;padding:0 0 12px 20px;font-size:.9rem}
+.roadPlan label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.roadPlan input{width:20px;height:20px;flex:none;accent-color:#125744}
