@@ -130,3 +130,17 @@
 .facilityTools summary{font-weight:750;cursor:pointer}
 .facilityTools input[type=checkbox]{margin-right:6px}
 @media(max-width:600px){.goBox{padding:12px}.goBar>button:first-child{width:100%}}
+
+.tripGuide {scroll-margin-top:90px;background:#fff}
+.tripGuide h2{display:flex;align-items:center;gap:10px;font-size:1.18rem;font-weight:750}
+.tripGuide h3{font-size:1.05rem;font-weight:700;margin:16px 0 8px}
+.tripGuide p{margin:10px 0}
+.tripGuide .tripControls{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.tripControls label{display:grid;font-size:.86rem;gap:4px;min-width:0;flex:1 1 180px}
+.tripControls input,.tripControls select{border:1px solid #a3bfb5;padding:9px;border-radius:10px;min-width:0;font-size:16px;min-height:44px}
+.tripGuide a{color:#185c48;text-decoration:underline;text-underline-offset:3px}
+.tripGuide details{margin-top:14px;background:#fff6e2;padding:0 14px 14px;border-radius:12px;color:#673a08}
+.tripGuide details summary{display:list-item}
+.tripGuide article>div{overflow-wrap:anywhere;min-width:0}
+.tripGuide article small{margin:4px 0}
+.tripGuide .chip{min-height:44px;white-space:normal}

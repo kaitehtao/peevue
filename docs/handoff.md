@@ -160,3 +160,9 @@ App Store Connect opened the 1.1 draft, but Xcode's separate sign-in still faile
 Xcode sign-in succeeded after correcting the account email in the sign-in sheet. Lifetopia Corp automatic provisioning, archive, App Store distribution export and upload succeeded for com.peevue.ios 1.1 (8). The export includes the production APNs entitlement. App Store Connect confirmed receipt at 22:47 local time and showed Processing. Use this uploaded build and preserve manual release. Do not re-upload the same build number. Local signed outputs remain outside Git. Check notification delivery on a physical device.
 
 Apple completed processing. App Store Connect confirmed 1 Item Submitted for iOS 1.1 (8) on December 19 and the version status changed to Waiting for Review. Manual release remains selected. No public release, TestFlight invitations or Google Play changes were made during this login retry.
+
+### Phase 1 · Las Vegas and I-15
+
+Use /?trip=north (LA to Vegas via the I-10 approach), /?trip=south (return) or /?trip=vegas. GPS is optional and computed locally. The guide uses approximate progress along a simplified line. No live exit, traffic, opening or public access guarantees. Verify stop entrances in both directions, especially desert gaps, before claiming roadside coverage.
+
+Keep the ODbL map suggestions separate from community records, rankings and I Need to Go. © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). To refresh, run scripts/phase-one.overpass in Overpass, save the JSON outside Git and run `node --experimental-strip-types scripts/phase-one.mjs <file>`. Inspect exclusions, counts and changes before release. This snapshot has 2,448 candidates with 947 near the route and 2,096 in the valley, overlapping. No production database import. Node 22.16 npm ci, typecheck, 56 tests and production build passed.
