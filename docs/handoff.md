@@ -154,3 +154,9 @@ The shared site on main 6fdff9d passed clean Node 22.16 installation, type check
 The Android 1.1 (5) release finished signing. The local outputs/android/1.1-5/PEEVUE.aab passed jarsigner verification and check-diagnostics.py. Its upload certificate matches Build 4, DEX files match the emulator-tested bundle, and the embedded R8 map matches the archived mapping.txt. Do not commit local artifacts. Play Console still lists Build 4. Confirm the Build 5 rollout decision before submission.
 
 App Store Connect opened the 1.1 draft, but Xcode's separate sign-in still failed during archive. The Lifetopia admin account shows Sign In in Xcode and must refresh its provisioning profile for Push Notifications. Firebase still reports that the Workspace administrator must allow MFA enrollment.
+
+### Apple authentication restored December 19
+
+Xcode sign-in succeeded after correcting the account email in the sign-in sheet. Lifetopia Corp automatic provisioning, archive, App Store distribution export and upload succeeded for com.peevue.ios 1.1 (8). The export includes the production APNs entitlement. App Store Connect confirmed receipt at 22:47 local time and showed Processing. Use this uploaded build and preserve manual release. Do not re-upload the same build number. Local signed outputs remain outside Git. Check notification delivery on a physical device.
+
+Apple completed processing. App Store Connect confirmed 1 Item Submitted for iOS 1.1 (8) on December 19 and the version status changed to Waiting for Review. Manual release remains selected. No public release, TestFlight invitations or Google Play changes were made during this login retry.
