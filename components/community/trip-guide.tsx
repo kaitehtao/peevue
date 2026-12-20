@@ -1,4 +1,5 @@
 "use client";
+import { TodayBadge } from "./today-check";
 import { RoadPlan } from "./road-plan";
 import { useEffect, useMemo, useState } from "react";
 import { CarFront } from "lucide-react";
@@ -296,6 +297,7 @@ function Stops({ mode, venues, open, review, status }: Props & { mode: Mode }) {
               {p.count === 1 ? "review" : "reviews"}
             </small>
             <small>{p.address}</small>
+            <TodayBadge id={p.id} />
             {p.lastVisit && <small>Last visit · {p.lastVisit}</small>}
           </button>
           {directions(p)}

@@ -23,13 +23,14 @@ export async function GET() {
       return json({ reviews: [], venues: [], contributionsEnabled: false });
     const db = service();
     const {reviews,venues,bathrooms,roots}=await publicDirectory();
-    const {profiles:details,pins,owners,replies,cleaned}=await facilityData(roots);
+    const {profiles:details,pins,owners,replies,cleaned,today}=await facilityData(roots);
     const authors=[...new Set(reviews.map(r=>r.user_id).filter(Boolean))];
     const profiles=authors.length?await db.from("member_profiles").select("user_id").eq("is_public",true).in("user_id",authors):{data:[],error:null};
     if(profiles.error)throw profiles.error;
     const publicAuthors=new Set(profiles.data!.map(p=>p.user_id));
     return json({
       contributionsEnabled: true,
+      today: Object.fromEntries(today),
       reviews: reviews.map((r) => ({
         id: r.id,
         venueId: r.venue_id, response:replies.get(r.id),

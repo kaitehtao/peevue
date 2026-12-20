@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { TodayBadge } from "./today-check";
 import { Navigation, SlidersHorizontal } from "lucide-react";
 import { nearest, requirements } from "@/lib/facility";
 import type { Venue } from "@/lib/community";
@@ -135,6 +136,7 @@ export function Finder({
             <article key={v.id}>
               <button onClick={() => open(v)}>
                 <strong>{v.name} ↗</strong>
+                <TodayBadge id={v.id}/>
                 <small>{v.address}</small>
                 <small>
                   ★ {v.score.toFixed(1)} · {v.access} · {v.type}

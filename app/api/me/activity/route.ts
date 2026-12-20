@@ -1,3 +1,4 @@
+import { pacificStart } from "@/lib/today";
 import { badge } from "@/lib/facility";
 import { facilityDB } from "@/lib/facility-store";
 import { contributorStatus } from "@/lib/contributor";
@@ -76,8 +77,9 @@ export async function GET(request: Request) {
           "Pending facility updates · " +
             (await facility
               .prepare(
-                "SELECT COUNT(*) FROM place_updates WHERE state='pending'",
+                "SELECT COUNT(*) FROM place_updates WHERE state='pending' AND (kind!='today' OR created>=?)",
               )
+              .bind(pacificStart())
               .first("COUNT(*)")),
         );
     }

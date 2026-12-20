@@ -1,4 +1,6 @@
-import {notifyMembers} from "@/lib/push";
+import { pacificStart, currentDay, observation } from "@/lib/today";
+import { roadById } from "@/lib/road-stops";
+import { notifyMembers } from "@/lib/push";
 import { z } from "zod";
 import {
   admin,
@@ -23,6 +25,11 @@ import { badge, facility } from "@/lib/facility";
 import { contributorStatus } from "@/lib/contributor";
 const uuid = z.string().uuid();
 const input = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("today"),
+    venue: z.union([uuid, z.string().refine((id) => roadById.has(id))]),
+    payload: observation,
+  }),
   z.object({ kind: z.literal("profile"), venue: uuid, payload: facility }),
   z.object({
     kind: z.literal("pin"),
@@ -62,14 +69,22 @@ export async function GET(req: Request) {
     if (queue) {
       const rows = await db
         .prepare(
-          "SELECT * FROM place_updates WHERE state IN ('pending','approved') ORDER BY state DESC,created DESC LIMIT 200",
+          "SELECT * FROM place_updates WHERE state IN ('pending','approved') AND (kind!='today' OR created>=?) ORDER BY state DESC,created DESC LIMIT 200",
         )
+        .bind(pacificStart())
         .all<RequestRow>();
       return json({
-        rows: rows.results.map((r) => ({
-          ...r,
-          place: venues.find((v) => v.id === roots.get(r.venue))?.name,
-        })),
+        rows: rows.results
+          .filter((r) => r.kind !== "today" || currentDay(r.created + "Z"))
+          .map((r) => ({
+            ...r,
+            place: roadById.has(r.venue)
+              ? [
+                  roadById.get(r.venue)?.name,
+                  roadById.get(r.venue)?.direction,
+                ].join(" ")
+              : venues.find((v) => v.id === roots.get(r.venue))?.name,
+          })),
         stats: {
           places: venues.length,
           reviews: reviews.length,
@@ -164,7 +179,9 @@ export async function POST(req: Request) {
         const { venues, roots, reviews } = await publicDirectory();
         const { owners } = await facilityData(roots);
         if (
-          !venues.some((v) => v.id === row.venue) ||
+          (row.kind === "today" && !currentDay(row.created + "Z")) ||
+          (!venues.some((v) => v.id === row.venue) &&
+            !(row.kind === "today" && roadById.has(row.venue))) ||
           (row.kind === "claim" && owners.has(row.venue)) ||
           (["reply", "clean"].includes(row.kind) &&
             owners.get(row.venue) !== row.author) ||
@@ -194,13 +211,19 @@ export async function POST(req: Request) {
       if (!result.meta.changes)
         throw new ApiError(409, "Already handled. Refresh the queue.");
       try {
-        const members=[row.author];
-        if(row.kind==="reply"&&p.state==="approved"){
-          const {data}=await service().from("community_reviews").select("user_id").eq("id",row.review).maybeSingle();
-          if(data?.user_id)members.push(data.user_id);
+        const members = [row.author];
+        if (row.kind === "reply" && p.state === "approved") {
+          const { data } = await service()
+            .from("community_reviews")
+            .select("user_id")
+            .eq("id", row.review)
+            .maybeSingle();
+          if (data?.user_id) members.push(data.user_id);
         }
         await notifyMembers(members);
-      }catch{console.warn("Activity notification unavailable")}
+      } catch {
+        console.warn("Activity notification unavailable");
+      }
       return json({ ok: true });
     }
     if (p.kind === "compete" && !p.enabled) {
@@ -224,7 +247,10 @@ export async function POST(req: Request) {
     }
     await quota("facility:" + who.id, 12, 3600);
     const { venues, roots, reviews } = await publicDirectory();
-    if (!venues.some((v) => v.id === p.venue))
+    if (
+      !venues.some((v) => v.id === p.venue) &&
+      !(p.kind === "today" && roadById.has(p.venue))
+    )
       throw new ApiError(404, "Choose a current facility.");
     const { owners } = await facilityData(roots);
     if (p.kind === "claim" && owners.has(p.venue))

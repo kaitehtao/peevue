@@ -148,3 +148,13 @@
 .roadPlan ul{list-style:disc;padding:0 0 12px 20px;font-size:.9rem}
 .roadPlan label{display:flex;align-items:center;gap:10px;cursor:pointer}
 .roadPlan input{width:20px;height:20px;flex:none;accent-color:#125744}
+.todayCheck{margin:10px 0;min-width:0}
+.todayCheck button{cursor:pointer;border-radius:12px;padding:10px 12px;background:#145444;color:#fff;font-size:14px;font-weight:650;white-space:normal}
+.todayCheck form,.todayCheck label{display:grid;min-width:0;gap:6px;grid-template-columns:minmax(0,1fr)}
+.todayCheck form{gap:12px;max-width:360px;padding:12px 0}
+.todayCheck select{min-width:0;max-width:100%;background:white;color:#153d31;padding:9px;border:1px solid #96b1a7;border-radius:8px;font-size:16px}
+.todayCheck small,.todayBadge{display:block;font-size:14px;line-height:1.45}
+.todayBadge{background:#fff0dc;color:#743713;padding:8px;border-radius:8px}
+.todayBadge[data-open=true]{background:#e2f3eb;color:#104938}
+.tripGuide article:has(.todayCheck form){flex-wrap:wrap}
+.tripGuide article:has(.todayCheck form)>div{width:100%}

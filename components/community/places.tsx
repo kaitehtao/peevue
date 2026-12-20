@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, type FormEvent } from "react";
 import type { Review, Venue } from "@/lib/community";
+import {roadById} from "@/lib/road-stops";
 import { levels } from "@/lib/facility";
 import type { RequestRow } from "@/lib/facility-store";
 import { memberFetch } from "@/lib/supabase-browser";
@@ -510,7 +511,7 @@ export function FacilityQueue() {
           <small>Member {r.author}</small>
           <a
             className="inline-link"
-            href={"/bathrooms/" + r.venue}
+            href={roadById.get(r.venue)?.source ?? "/bathrooms/" + r.venue}
             target="_blank"
             rel="noreferrer"
           >

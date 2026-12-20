@@ -1,5 +1,7 @@
 "use client";
 import { TripGuide } from "./trip-guide";
+import {TodayProvider,TodayCheck,TodayBadge} from "./today-check";
+import type {TodayReport} from "@/lib/today";
 import { Finder } from "./finder";
 import { FacilityTools,Community } from "./places";
 import { PhotoGallery } from "@/components/community/photo-gallery";
@@ -30,6 +32,7 @@ import {
   type Review,
 } from "@/lib/community";
 export default function Home() {
+  const [today,reports]=useState<Record<string,TodayReport>>({});
   const [order,setOrder]=useState("Newest");
   const [guestReceipt,setGuestReceipt] = useState(false);
   const [venues, setVenues] = useState<Venue[]>([]),
@@ -54,6 +57,7 @@ export default function Home() {
       const d = (await r.json()) as {
         error?: string;
         venues: Venue[];
+        today?:Record<string,TodayReport>;
         reviews: Review[];
         contributionsEnabled: boolean;
       };
@@ -66,6 +70,7 @@ export default function Home() {
         window.history.replaceState(window.history.state,"",url);
       }
       setVenues(d.venues);
+      reports(d.today??{});
       const target=new URL(window.location.href).searchParams.get("place");
       if(target)setDetail(d.venues.find(v=>v.id===target)??null);
       setReviews(d.reviews);
@@ -108,7 +113,7 @@ export default function Home() {
     setSuccess("");
   }
   return (
-    <>
+    <TodayProvider reports={today}>
       <Header />
       <main>
         <section className="intro">
@@ -288,6 +293,7 @@ export default function Home() {
                               <span key={t}>{t}</span>
                             ))}
                           </div>
+                          <TodayBadge id={v.id}/>
                           <div className="card-footer">
                             <span>
                               {v.bathrooms.length} bathrooms · {v.count} {v.count === 1 ? "review" : "reviews"}
@@ -433,6 +439,7 @@ export default function Home() {
                   <span key={t}>{t}</span>
                 ))}
               </div>
+              <TodayCheck key={"check"+detail.id} id={detail.id} name={detail.name}/>
               <FacilityTools key={detail.id} v={detail} reviews={reviews.filter(r=>r.venueId===detail.id)}/>
               <p className="access-note">
                 Community-reported details can change. Confirm access with
@@ -487,6 +494,6 @@ export default function Home() {
           }}
         />
       )}
-    </>
+    </TodayProvider>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { roadPlan } from "@/lib/road-stops";
+import { TodayCheck } from "./today-check";
+import { roadId, roadPlan } from "@/lib/road-stops";
 import { project, towns, type Point } from "@/lib/trip";
 export function RoadPlan({
   mode,
@@ -103,6 +104,7 @@ export function RoadPlan({
                 </a>
               </>
             )}
+            <TodayCheck id={roadId(s)} name={s.name} />
           </div>
           {!s.caution && (
             <a

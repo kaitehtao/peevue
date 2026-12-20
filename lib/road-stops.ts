@@ -221,3 +221,12 @@ export function roadPlan(
   check(mode === "north" ? "Las Vegas" : "Los Angeles", Math.abs(end - start));
   return { rows, gaps };
 }
+
+export function roadId(s: RoadStop) {
+  return (
+    "i15-" +
+    s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") +
+    (s.direction ? "-" + s.direction : "")
+  );
+}
+export const roadById = new Map(roadStops.map((s) => [roadId(s), s]));

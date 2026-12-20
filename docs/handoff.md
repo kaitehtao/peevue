@@ -148,3 +148,9 @@ Keep the ODbL map suggestions separate from community records, rankings and I Ne
 Plan breaks uses a separate source-linked list in lib/road-stops.ts for each direction. The 18 stops per full trip include 11 location-specific listings counted toward spacing, 4 chain listings, 2 directory tips and a construction warning. Service hours do not establish restroom hours. Check Caltrans QuickMap before relying on Clyde V. Kane or Valley Wells. Recheck the Valley Wells project before changing its warning. Caltrans pins use TRAFFIC_DIRECTION in the Rest_Areas layer, including N/S where the map labels say Eb/Wb.
 
 Check access, hours, fees, directions and last entry on site before recording firsthand verification. Priorities are Bear Valley to Lenwood (~30 mi), Kane to Baker (~29 mi) and Baker to Jean (~61 mi, confirm Cima and Primm first). Record separate access policies for each direction. No database, account or store changes. npm ci, typecheck, 59 tests and production build passed. The mobile branch opens the hosted guide.
+
+### Same-day reports · codex/restroom-today
+
+Staged from 0da3308. Signed-in members can report a venue or directional I-15 planning stop using the existing facility queue. Independent approval is required. Only the latest approved submission for the Pacific day is shown, without author identifiers. Midnight ends public display. Account deletion removes member records. No database migration or change to guest reviews, ratings, opening hours, or store builds. Road IDs use stop names and direction, so preserve those when renaming stops.
+
+npm ci, typecheck, 63 tests and production build passed. Isolated SQLite checks with mock authentication covered submission, approval, revocation, expiry and account deletion. Next step is production authorization, then verify the live UI and public API on both domains. Use separate member and moderator accounts for device testing.
