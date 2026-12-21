@@ -13,7 +13,7 @@ Web and mobile changes are staged on `codex/phase-two-finder`. The proposed mobi
 
 ## Release order
 
-Deploy the website and Worker together first. The public reviews feed adds a per-venue `finder` object with a status, display label and conflicting requirements. Old clients can ignore it. New clients on an older backend cannot apply the new same-day checks. Recheck both hosts, updated privacy text and both route orders before distributing mobile updates. Keep iOS manual release, US availability and the existing Google publishing settings. Do not replace pending submissions without a release decision.
+Deploy the website and Worker together first. The public reviews feed adds a per-venue `finder` object with a status, display label and conflicting requirements. Old clients can ignore it. New clients on an older backend cannot apply the new same-day checks. Recheck both hosts, updated privacy text and both route orders before distributing mobile updates. For iOS 1.3 (10), automatic release after approval was selected. US-only availability and the existing Google publishing settings remain in place. Do not replace pending submissions without a release decision.
 
 Remaining work includes reliable exit and detour times, real-device verification, testing the map with assistive technology, and optional live web and Android travel-time ranking if a suitable service becomes available. Do not send user coordinates to a public routing demo or enable billing to fill that gap.
 
