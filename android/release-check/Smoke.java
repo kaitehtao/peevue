@@ -21,7 +21,16 @@ public class Smoke extends Instrumentation {
     int attempts = label.equals("I Need to Go!") ? 240 : 65;
     for(int i=0;i<attempts;i++){
       SystemClock.sleep(250);
-      AccessibilityNodeInfo node=find(getUiAutomation().getRootInActiveWindow(),label);
+      AccessibilityNodeInfo root=getUiAutomation().getRootInActiveWindow();
+      // The disposable API 33 emulator can show a launcher timeout on cold boot.
+      // Never dismiss a PEEVUE ANR or an unrelated permission dialog.
+      if(root!=null && "android".contentEquals(String.valueOf(root.getPackageName()))
+          && find(root,"System UI isn't responding")!=null){
+        AccessibilityNodeInfo waitButton=find(root,"Wait");
+        if(waitButton!=null)waitButton.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        continue;
+      }
+      AccessibilityNodeInfo node=find(root,label);
       if(node==null)continue;
       if(!tap)return;
       while(node!=null){
