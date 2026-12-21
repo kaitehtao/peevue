@@ -150,8 +150,14 @@ struct ContentView: View {
               locator.locate()
               Task { await refresh() }
             } label: {
-              Label("I Need to Go!", systemImage: "location.fill").font(.headline).frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).tint(Color.pine).disabled(locator.waiting)
+              Label("I Need to Go!", systemImage: "location.fill")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.pine)
+            .disabled(locator.waiting)
             Menu {
               ForEach(["Open now","Public access","Free","No purchase","Accessible","Changing table","Family","All-gender","No code"], id: \.self) { item in
                 Toggle(item, isOn: Binding(get: { needs.contains(item) }, set: { yes in
