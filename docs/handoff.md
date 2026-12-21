@@ -214,3 +214,11 @@ Use the corrected local export at outputs/ios/1.3-10-contrast/export/PEEVUE.ipa 
 Xcode uploaded the corrected 1.3 (10) archive from outputs/ios/1.3-10-contrast and Apple acknowledged processing. Do not upload this number again. App Store Connect requires login to verify processing and 1.2 (9) status, add Build 10 to the existing private beta and submit 1.3 for manual US release. No App Review or TestFlight review receipt yet.
 
 Use outputs/android/1.3-7-contrast/PEEVUE.aab instead of the older local 1.3-7 package. Android now uses explicit white bold text on pine and a minimum 48 dp target. Verified the label in the API 33 emulator. Six release tests, lint (four warnings, no errors), release walkthrough, signing verification, DEX comparison and embedded R8 mapping check passed. No native libraries. Clean npm install, typecheck, 67 tests and web production build passed. The Android package is local. No Google upload or website release in this step. Confirm deployment and rollout scope before proceeding. Review copy is in [the release checklist](phase-two-finder.md).
+
+### Phase 2 production and store receipts · December 21, 2026
+
+Main advanced to 62a06b5. [GitHub Actions 50882515172](https://github.com/kaitehtao/peevue/actions/runs/50882515172) succeeded. Both production hosts served the new finder and opt-in routing disclosure. The north and south guide URLs responded on each host. Each feed returned 39 locations with finder status, 43 reviews and 161 photos.
+
+- Apple processed iOS 1.3 (10). PEEVUE Private Beta showed Build 1.3 (10) Waiting for Review after submission, with automatic notifications selected for the existing three testers. No public beta link created.
+- Google Play accepted the corrected Android 1.3 (7) bundle with ReTrace mapping. Publishing overview showed Changes in review, 7 (1.3) Start full rollout, managed publishing off. Only the US is targeted. Quick checks were running at submission.
+- App Store Connect showed 1.2 (9) Pending Developer Release and 1.1 Ready for Distribution. No Add iOS App control while 1.2 is pending. Do not release or cancel 1.2 without authorization. Once free to create 1.3, select the existing Build 10, use the [release copy](phase-two-finder.md), retain US-only manual release and verify the App Review receipt. Never re-upload either package with the same build number.
