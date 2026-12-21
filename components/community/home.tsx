@@ -4,6 +4,7 @@ import {TodayProvider,TodayCheck,TodayBadge} from "./today-check";
 import type {TodayReport} from "@/lib/today";
 import { Finder } from "./finder";
 import { FacilityTools,Community } from "./places";
+import { RoomSummary } from "./room-summary";
 import { PhotoGallery } from "@/components/community/photo-gallery";
 import { useEffect, useState } from "react";
 import {
@@ -36,6 +37,7 @@ export default function Home() {
   const [order,setOrder]=useState("Newest");
   const [guestReceipt,setGuestReceipt] = useState(false);
   const [venues, setVenues] = useState<Venue[]>([]),
+    [webMapToken,setWebMapToken]=useState<string>(),
     [reviews, setReviews] = useState<Review[]>([]),
     [enabled, setEnabled] = useState(false),
     [loading, setLoading] = useState(true),
@@ -60,6 +62,7 @@ export default function Home() {
         today?:Record<string,TodayReport>;
         reviews: Review[];
         contributionsEnabled: boolean;
+        webMapToken?:string;
       };
       if (!r.ok) throw new Error(d.error);
       const url=new URL(window.location.href);
@@ -73,6 +76,7 @@ export default function Home() {
       reports(d.today??{});
       const target=new URL(window.location.href).searchParams.get("place");
       if(!background && target)setDetail(d.venues.find(v=>v.id===target)??null);
+      setWebMapToken(d.webMapToken);
       setReviews(d.reviews);
       setEnabled(d.contributionsEnabled);
       setLoadError("");
@@ -140,7 +144,7 @@ export default function Home() {
             Write a review
           </button>
         </section>
-        <Finder refresh={()=>load(true)} venues={venues} open={v=>{setSelectedBathroom("all");setDetail(v)}}/>
+        <Finder token={webMapToken} refresh={()=>load(true)} venues={venues} open={(v,id)=>{setSelectedBathroom(id||"all");setDetail(v)}}/>
         <TripGuide venues={venues} status={loading?"Loading reviews…":loadError} open={v=>{setSelectedBathroom("all");setDetail(v)}} review={()=>start()}/>
         <form
           className="searchbar"
@@ -452,6 +456,7 @@ export default function Home() {
               </button>
               <h3 className="subheading">Bathrooms at this property</h3>
               <div className="chips"><button className={"chip " + (selectedBathroom==="all"?"selected":"")} onClick={()=>setSelectedBathroom("all")}>All bathrooms</button>{detail.bathrooms.map(b=><button className={"chip " + (selectedBathroom===b.id?"selected":"")} key={b.id} onClick={()=>setSelectedBathroom(b.id)}>{b.location} · {b.gender} · {b.score.toFixed(1)}/5 ({b.count})</button>)}</div>
+              {detail.bathrooms.map(b=>(b.id===selectedBathroom || detail.bathrooms.length===1) && b.summary && <RoomSummary key={b.id} data={b.summary} hours={b.hoursLabel}/>)}
               {selectedBathroom!=="all" && <button className="primary" onClick={()=>start(detail.id,selectedBathroom)}>Review this bathroom</button>}
               <h3 className="subheading">{selectedBathroom==="all"?"All bathroom reviews":"Reviews for this bathroom"}</h3>
               <label>Sort reviews <select value={order} onChange={e=>setOrder(e.target.value)}>{["Newest","Highest","Lowest"].map(x=><option key={x}>{x}</option>)}</select></label>
@@ -470,6 +475,7 @@ export default function Home() {
                     <p><strong>{detail.bathrooms.find(b=>b.id===r.bathroomId)?.location || "Location not specified"} · {detail.bathrooms.find(b=>b.id===r.bathroomId)?.gender || "Not specified"}</strong></p><small>Visited {r.visited}</small>
                     <p>{r.body}</p>{r.response&&<blockquote className="facilityTools"><strong>Facility manager</strong><p>{r.response}</p></blockquote>}
                     {r.passcode && <p>Bathroom passcode: <code className="bathroom-passcode">{r.passcode}</code><small className="passcode-note">Reported for this visit. Codes may change; ask staff if needed.</small></p>}
+                    {r.observations?.map(line=><p key={line}>{line}</p>)}
                     <PhotoGallery photos={r.photos} label={"Bathroom photos by "+r.name}/>
                   </article>
                 ))}

@@ -1,7 +1,37 @@
 import CoreLocation
 import Foundation
 
+struct FinderStatus: Decodable {
+  let kind, label: String
+  let avoid: [String]
+  var symbol: String {
+    switch kind {
+    case "closed": "×"
+    case "restricted": "!"
+    case "available": "✓"
+    default: "?"
+    }
+  }
+  func allows(_ needs: Set<String>) -> Bool {
+    kind != "closed" && needs.isDisjoint(with: avoid)
+  }
+}
+
+struct RoomField: Decodable {
+  let key: String
+  let options: [String]
+  let limit: Int
+}
+struct RoomSection: Decodable {
+  let title: String
+  let fields: [RoomField]
+}
+struct RoomSummary: Decodable {
+  let ratings, lines: [String]
+  let lastVisit: String?
+}
 struct Feed: Decodable {
+  var roomForm: [RoomSection]?
   let venues: [Venue]
   let reviews: [Review]
   let contributionsEnabled: Bool
@@ -27,6 +57,12 @@ struct Venue: Decodable, Identifiable {
     guard let latitude, let longitude else { return nil }
     return CLLocation(latitude: latitude, longitude: longitude)
   }
+  func matchingRoom(_ needs: Set<String>, _ minimum: Int, urgent: Bool) -> Bathroom? {
+    bathrooms.first {
+      (!urgent || $0.closed != true) && ($0.score ?? score) >= Double(minimum)
+        && needs.isSubset(of: Set($0.features ?? features ?? []))
+    }
+  }
   func matches(_ text: String) -> Bool {
     text.isEmpty
       || [name, address, area, type, facility?.description ?? "", facility?.city ?? ""].contains { $0.localizedCaseInsensitiveContains(text) }
@@ -34,11 +70,17 @@ struct Venue: Decodable, Identifiable {
 }
 struct Bathroom: Decodable, Identifiable {
   let id, location, gender: String
+  var summary: RoomSummary?
+  var features: [String]?
+  var hoursLabel: String?
+  var closed: Bool?
+  var score: Double?
 }
 struct Review: Decodable, Identifiable {
   let id, name, body, visited: String
   let venueId, bathroomId, profileId: String?
   var response: String?
+  var observations, photoGroups: [String]?
   let rating: Int
   let photos: [String]
 }
@@ -69,6 +111,8 @@ struct Draft: Codable, Equatable {
   }
   var reviewBody: String { Self.summary(rating: rating, notes: notes, highlights: highlights) }
   var visited = Date()
+  var roomFacts: [String:String]?
+  var categories: [String]?
   var consent = false
   var photos: [Data] = []
   var captions = [String](repeating:"",count:5)
@@ -111,6 +155,7 @@ struct Draft: Codable, Equatable {
     date.dateFormat = "yyyy-MM-dd"
     var json: [String: Any] = [
       "id": id, "name": name, "rating": rating, "body": captioned,
+      "roomDetails": ["facts": roomFacts ?? [:], "categories": Array((categories ?? Array(repeating: "Auto", count: 5)).prefix(photos.count)), "emptyPhotos": consent] as [String:Any],
       "visited": date.string(from: visited), "consent": consent, "website": "",
       "venueId": NSNull(), "venue": NSNull(), "bathroomId": NSNull(), "bathroom": NSNull(),
     ]

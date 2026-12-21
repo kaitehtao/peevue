@@ -17,7 +17,9 @@ public class Smoke extends Instrumentation {
   String step="";
   void verify(String label,boolean tap){
     step=label;
-    for(int i=0;i<65;i++){
+    // Allow a cold emulator to finish launching before checking the first screen.
+    int attempts = label.equals("I Need to Go!") ? 240 : 65;
+    for(int i=0;i<attempts;i++){
       SystemClock.sleep(250);
       AccessibilityNodeInfo node=find(getUiAutomation().getRootInActiveWindow(),label);
       if(node==null)continue;

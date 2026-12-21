@@ -35,7 +35,7 @@ Add a searchable map with photo previews and distinct symbols and text for recen
 
 ## Phase 3 — Restroom details
 
-**Partly available.** Separate building and restroom hours. Capture access rules, keys, parking, entrance and floor, mobility barriers, changing tables, family and all-gender options. Show the last cleaning report separately from the last visit. Preserve unknown values.
+**[Staged for 1.4](phase-three-restrooms.md).** Separate building and restroom hours. Capture access rules, keys, parking, entrance and floor, mobility barriers, changing tables, family and all-gender options. Show the last cleaning report separately from the last visit. Preserve unknown values.
 
 **Finish when** two bathrooms at one property can have different schedules, accessibility and photo galleries without duplicate facility records. Test overnight schedules, time zones and merges with historical reviews.
 
@@ -69,7 +69,7 @@ Add a searchable map with photo previews and distinct symbols and text for recen
 |---|---|
 | 9 / 6 | Phase 1 rollout and shared guide |
 | 10 / 7 | Phase 2 finder, travel time and interactive map |
-| 11 / 8 | Phase 2 road trips and offline access, Phase 3 facility detail |
+| 11 / 8 | Room details, I-15 exits and Google Maps trip comparison, opt-in route ranking |
 | 12 / 9 | Phases 4 and 5 community and admin tools |
 | Later releases | Phases 6 and 7 regional rollout and ongoing reliability |
 

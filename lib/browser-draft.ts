@@ -6,6 +6,8 @@ export type LocalDraft = {
   bathroomId: string;
   rating: string;
   files: File[];
+  facts?: Record<string,string>;
+  categories?: string[];
   captions: string[];
   facilityNote: string;
   body: string;

@@ -1,3 +1,6 @@
+import { RoomSummary } from "@/components/community/room-summary";
+import { roomSummary } from "@/lib/room-details";
+import { roomMatch } from "@/lib/facility";
 import { facilityData } from "@/lib/facility-store";
 import { hoursLabel } from "@/lib/facility";
 import { PhotoGallery } from "@/components/community/photo-gallery";
@@ -89,6 +92,10 @@ export default async function Property({ params }: Props) {
             <h2>
               {b.location} · {b.gender}
             </h2>
+            {(() => {
+              const data=roomSummary(reviews.filter(r=>r.bathroom_id===b.id));
+              return <RoomSummary data={data} hours={roomMatch([],data.facts,data.schedule,b.gender).hoursLabel}/>;
+            })()}
             {reviews
               .filter((r) => r.bathroom_id === b.id)
               .map((r) => (

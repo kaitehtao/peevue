@@ -13,6 +13,7 @@ type ReviewRow = Visit & {
   created_at: string;
   updated_at: string;
   photo_keys: string[];
+  room_details: import("./room-details").RoomDetails | null;
 };
 type VenueRow = Place & {
   tags:string[];
@@ -39,7 +40,7 @@ export async function publicDirectory() {
   }
   const reviews = await read<ReviewRow>(
     "community_reviews",
-    "id,user_id,venue_id,bathroom_id,display_name,rating,body,passcode,visited,created_at,updated_at,photo_keys",
+    "id,user_id,venue_id,bathroom_id,display_name,rating,body,passcode,visited,created_at,updated_at,photo_keys,room_details",
   );
   reviews.sort((a, b) => b.created_at.localeCompare(a.created_at));
   const [all, rooms] = await Promise.all([

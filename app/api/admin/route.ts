@@ -1,3 +1,4 @@
+import { describeReview } from "@/lib/room-details";
 import {notifyMembers} from "@/lib/push";
 import { suggestions } from "@/lib/location-groups";
 import { publicDirectory } from "@/lib/public-directory";
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     const { data, error, count } = await service()
       .from("community_reviews")
       .select(
-        "id,user_id,venue_id,bathroom_id,proposed_bathroom,proposed_yelp_url,bathrooms(location,gender),display_name,rating,body,passcode,visited,created_at,updated_at,photo_keys,status,moderation_note,proposed_venue,venues(*)", {count:"exact"},
+        "id,user_id,venue_id,bathroom_id,proposed_bathroom,proposed_yelp_url,bathrooms(location,gender),display_name,rating,body,passcode,visited,created_at,updated_at,photo_keys,room_details,status,moderation_note,proposed_venue,venues(*)", {count:"exact"},
       )
       .eq("status", status)
       .order("created_at", { ascending: status === "pending" }).order("id")
@@ -42,6 +43,9 @@ export async function GET(request: Request) {
       reviews: await Promise.all(
         data.map(async (r) => {
           const photos = await photoUrls(r.photo_keys);
+          // Include structured observations in every moderator client, including older apps.
+          const extra = describeReview(r);
+          if(extra.length) r.body += "\n\nRestroom observations\n" + extra.join("\n");
           if (!mobile) {
             const matches = !r.venue_id && r.proposed_venue && places.length
               ? suggestions(r.proposed_venue,places).filter(x=>x.same||x.d<150).slice(0,4).map(({p})=>p)

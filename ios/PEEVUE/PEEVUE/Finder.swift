@@ -1,22 +1,6 @@
 import SwiftUI
 import MapKit
 
-struct FinderStatus: Decodable {
-  let kind, label: String
-  let avoid: [String]
-  var symbol: String {
-    switch kind {
-    case "closed": "×"
-    case "restricted": "!"
-    case "available": "✓"
-    default: "?"
-    }
-  }
-  func allows(_ needs: Set<String>) -> Bool {
-    kind != "closed" && needs.isDisjoint(with: avoid)
-  }
-}
-
 extension Venue {
   var status: FinderStatus {
     finder ?? (facility?.closed == true

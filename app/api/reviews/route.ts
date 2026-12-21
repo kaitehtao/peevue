@@ -1,5 +1,7 @@
+import {env} from "cloudflare:workers";
+import { roomForm, roomSummary, roomInput, describeReview, groupPhotos } from "@/lib/room-details";
 import {facilityData} from "@/lib/facility-store";
-import {flags,hoursLabel,finderStatus} from "@/lib/facility";
+import {flags,hoursLabel,finderStatus,roomMatch} from "@/lib/facility";
 import {publicDirectory} from "@/lib/public-directory";
 import { contributorStatus } from "@/lib/contributor";
 import { withAddressPin } from "@/lib/automatic-location";
@@ -17,7 +19,15 @@ import {
   service,
   user,
 } from "@/lib/supabase-server";
-export async function GET() {
+function browserMapToken(request:Request){
+  const host = new URL(request.url).hostname;
+  if(host!=="peevue.com" && host!=="www.peevue.com")return;
+  try {
+    const value=JSON.parse((env as {PEEVUE_MAPKIT_WEB?:string}).PEEVUE_MAPKIT_WEB || "{}")[host];
+    return typeof value==="string" && /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(value)?value:undefined;
+  } catch {return}
+}
+export async function GET(request:Request) {
   try {
     if (!configured())
       return json({ reviews: [], venues: [], contributionsEnabled: false });
@@ -27,9 +37,12 @@ export async function GET() {
     const authors=[...new Set(reviews.map(r=>r.user_id).filter(Boolean))];
     const profiles=authors.length?await db.from("member_profiles").select("user_id").eq("is_public",true).in("user_id",authors):{data:[],error:null};
     if(profiles.error)throw profiles.error;
+    const webMapToken=browserMapToken(request);
     const publicAuthors=new Set(profiles.data!.map(p=>p.user_id));
     return json({
-      contributionsEnabled: true,
+      contributionsEnabled: true, roomForm,
+      // Only the domain-restricted public MapKit JS token belongs in this binding.
+      webRouteTimes: !!webMapToken, webMapToken,
       today: Object.fromEntries(today),
       reviews: reviews.map((r) => ({
         id: r.id,
@@ -38,7 +51,8 @@ export async function GET() {
         name: r.display_name,
         profileId: publicAuthors.has(r.user_id)?r.user_id:null,
         rating: r.rating,
-        body: r.body,
+        body: r.body, observations:describeReview(r),
+        photoGroups:r.photo_keys.map(k=>r.room_details?.groups[k]??"Other"),
         passcode: r.passcode,
         visited: r.visited,
         createdAt: r.created_at,
@@ -46,16 +60,21 @@ export async function GET() {
       })),
       venues: venues!.map((v) => {
         const rs = reviews.filter((r) => r.venue_id === v.id);
+        const rooms = bathrooms.filter(b=>b.venue_id===v.id);
+        const features=flags({...v,bathrooms:rooms},details.get(v.id)).filter(f=>f!=="No code"||!rs.some(r=>r.passcode));
         return {
           ...v,...pins.get(v.id),
           finder:finderStatus(details.get(v.id), v.access, today.get(v.id)),
           facility:details.get(v.id),hoursLabel:hoursLabel(details.get(v.id)),ownerVerified:owners.has(v.id),cleaned:cleaned.get(v.id),
           lastVisit:rs.map(r=>r.visited).sort().at(-1),
-          features:flags({...v,bathrooms:bathrooms.filter(b=>b.venue_id===v.id)},details.get(v.id)).filter(f=>f!=="No code"||!rs.some(r=>r.passcode)),
+          features,
           yelpUrl: v.yelp_url,
-          bathrooms: bathrooms!.filter(b=>b.venue_id===v.id).map(b=>{
+          bathrooms: rooms.map(b=>{
             const br = rs.filter(r=>r.bathroom_id===b.id);
-            return {id:b.id,venueId:v.id,location:b.location,gender:b.gender,count:br.length,score:br.reduce((n,r)=>n+r.rating,0)/br.length,photos:br.flatMap(r=>r.photo_keys.map((k:string)=>"/api/photos/"+k))};
+            const summary=roomSummary(br);
+            const matches=roomMatch(rooms.length>1?features.filter(tag=>!["Accessible","Changing table","No code","Free"].includes(tag)):features,summary.facts,summary.schedule,b.gender);
+            if(br.some(r=>r.passcode))matches.features=matches.features.filter(f=>f!=="No code");
+            return {summary, ...matches, id:b.id,venueId:v.id,location:b.location,gender:b.gender,count:br.length,score:br.reduce((n,r)=>n+r.rating,0)/br.length,photos:br.flatMap(r=>r.photo_keys.map((k:string)=>"/api/photos/"+k))};
           }),
           locationSource: pins.has(v.id)?"manual":v.location_source,
           score: rs.reduce((n, r) => n + r.rating, 0) / rs.length,
@@ -141,6 +160,9 @@ export async function POST(request: Request) {
     if(input.venue && !input.venueId) input.venue = await withAddressPin(input.venue);
     const files = form.getAll("photos");
     if (files.length > 5) throw new ApiError(400, "Choose up to five photos.");
+    const rawDetails = (raw as Record<string,unknown>).roomDetails;
+    const observations = roomInput(input.visited, files.length).safeParse(rawDetails === undefined ? {emptyPhotos:true} : rawDetails);
+    if(!observations.success)throw new ApiError(400,observations.error.issues[0].message);
     const clean = await Promise.all(
       files.map(async (f) => {
         if (!(f instanceof File) || f.type !== "image/jpeg")
@@ -177,6 +199,10 @@ export async function POST(request: Request) {
         passcode: input.passcode,
         visited: input.visited,
         photo_keys: uploaded,
+        room_details: rawDetails == null ? null : {
+          facts: observations.data.facts,
+          groups: groupPhotos(uploaded,observations.data.categories,input.body)
+        },
         status: "pending",
       });
     if (error) throw error;

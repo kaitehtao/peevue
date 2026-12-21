@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { TodayCheck, useToday } from "./today-check";
-import { offlinePlan, roadId, roadPlan } from "@/lib/road-stops";
+import { tripPreview, offlinePlan, roadId, roadPlan } from "@/lib/road-stops";
 import { project, towns, type Point } from "@/lib/trip";
 export function RoadPlan({
   mode,
@@ -34,7 +34,7 @@ export function RoadPlan({
   }
   return (
     <>
-    {gaps[0] && <p><strong>Plan ahead · ~{gaps[0].miles} mi gap</strong> · {gaps[0].from} → {gaps[0].to}</p>}
+    {gaps[0] && <p role="status"><strong>Plan ahead · ~{gaps[0].miles} mi gap</strong> · {gaps[0].from} → {gaps[0].to}</p>}
     <details className="roadPlan">
       <summary>
         Plan breaks · {rows.length} stops · {gaps.length} gaps over 25 mi
@@ -49,7 +49,7 @@ export function RoadPlan({
         >
           Caltrans QuickMap → Rest Areas
         </a>{" "}
-        for closures.
+        for closures. <a href="https://dot.ca.gov/-/media/dot-media/programs/safety-programs/documents/exit/f0017849-15-a11y.pdf">California exit numbers</a>
       </p>
       <label>
         <input
@@ -64,6 +64,12 @@ export function RoadPlan({
         Fuel pumps may stay open after the store closes.
       </p>
       <button className="secondary" onClick={download}>Save offline stop list ↓</button>
+      <details>
+        <summary>Compare detour times in Google Maps</summary>
+        <p>While parked, open the <a target="_blank" rel="noreferrer" href={tripPreview(mode)!}>direct trip</a>.
+        Then choose a stop below. Check that Maps includes the stop and uses the same starting point and destination.
+        Compare the driving times. Allow extra time for parking and walking.</p>
+      </details>
       <p>Save a dated text file before losing service. No live updates or offline maps.</p>
       <h3>Where to plan ahead</h3>
       <p>
@@ -91,14 +97,14 @@ export function RoadPlan({
             </strong>
             <small>
               {d < 0.5 ? "Starting area" : "~" + Math.round(d) + " mi"} ·{" "}
-              {s.address}
+              {s.exit && "I-15 Exit "+s.exit+" · "}{s.address}
             </small>
             <small>
-              {s.kind === "Directory"
+              {s.accessNote ?? (s.kind === "Directory"
                 ? "Third-party restroom tip"
                 : s.kind === "Travel center"
                   ? "Chain lists restrooms · confirm this location"
-                  : s.kind + " lists restrooms"}
+                  : s.kind + " lists restrooms")}
               {s.service && " · " + s.service}
             </small>
             {s.caution && (
@@ -120,12 +126,15 @@ export function RoadPlan({
                 </a>
               </>
             )}
+            {tripPreview(mode,s,closed) && <a href={tripPreview(mode,s,closed)!} target="_blank" rel="noreferrer"
+              aria-label={"Compare trip via "+s.name+" in Google Maps"}>Trip via this stop ↗</a>}
             <TodayCheck id={roadId(s)} name={s.name} />
           </div>
           {!s.caution && !closed.has(roadId(s)) && (
             <a
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={"Driving directions to "+s.name}
               href={
                 "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" +
                 encodeURIComponent(s.pin || s.address)

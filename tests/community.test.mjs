@@ -128,6 +128,12 @@ test("server removes EXIF GPS and trailing JPEG payloads", () => {
 });
 test("database permissions, approval, privacy and optimistic moderation", async () => {
   await insert();
+  const migration=await readFile(new URL("../supabase/migrations/20261221200527_review_restroom_details.sql",import.meta.url),"utf8");
+  await db.exec(migration);
+  await db.exec(migration);
+  assert.equal((await current()).room_details,null);
+  await assert.rejects(db.query("update community_reviews set room_details='[]' where id=$1",[id]),/room_details_bounded_object/);
+  await asRole("service_role","update community_reviews set room_details=$1 where id=$2",[JSON.stringify({facts:{Parking:"Paid"},groups:{}}),id]);
   let row = await current();
   assert.equal(row.status, "pending");
   assert.equal(
@@ -165,6 +171,7 @@ test("database permissions, approval, privacy and optimistic moderation", async 
   await moderate(id, actor, "approved", before);
   row = await current();
   assert.equal(row.status, "approved");
+  assert.equal(row.room_details.facts.Parking,"Paid");
   assert.ok(row.venue_id);
   assert.equal(
     (await db.query("select * from moderation_events")).rows.length,

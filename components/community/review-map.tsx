@@ -41,9 +41,14 @@ export function ReviewMap({venues,onSelect,finder=false}:{venues:Venue[];finder?
    const {kind,label} = finderStatus(venue.facility, venue.access, today[venue.id]);
    const title = venue.name+" · "+label+" · "+venue.access;
    const tooltip=document.createElement("span");tooltip.textContent=title;
-   const icon=L.divIcon({className:"pvPin "+kind,html:marks[kind],iconSize:[34,34],iconAnchor:[17,17]});
+   const icon=L.divIcon({className:"pvPin "+kind,html:marks[kind],iconSize:[44,44],iconAnchor:[22,22]});
    const pin=L.marker([venue.latitude!,venue.longitude!],{icon,title,keyboard:true}).bindTooltip(tooltip).on("click",()=>show(venue.id)).addTo(layer);
-   pin.getElement()?.setAttribute("aria-label",title);
+   const element=pin.getElement();
+   element?.setAttribute("aria-label",title+" · Preview");
+   element?.addEventListener("keydown",event=>{
+     if(event.key===" "){event.preventDefault();event.stopPropagation();show(venue.id);}
+     if(event.key==="Escape"){show(undefined);}
+   });
   }
   const key=located.map(v=>`${v.id}:${v.latitude}:${v.longitude}`).sort().join("|");
   if(key!==boundsKey.current){
@@ -64,7 +69,7 @@ export function ReviewMap({venues,onSelect,finder=false}:{venues:Venue[];finder?
   <button type="button" className="filter" disabled={!ready || !located.length} onClick={fitPins}>Fit map to all matching pins</button>
   {!finder && <p className="photo-rule">The map follows the area, category, and search filters above. Choose “Show all locations” to include every reviewed property, or “Outside Las Vegas” to see stops beyond the valley.</p>}
   <div ref={container} className="review-map" aria-label="Interactive bathroom review map"/>
-  {selected && <div className="pvPreview" aria-live="polite">
+  <div role="status" aria-atomic="true">{selected && <div className="pvPreview">
     {selected.photos[0] && <img src={selected.photos[0]} alt="" width={82} height={82}/>}
     <button type="button" onClick={()=>onSelect(selected)}>
       <strong>{selected.name} ↗</strong><br/>
@@ -72,7 +77,7 @@ export function ReviewMap({venues,onSelect,finder=false}:{venues:Venue[];finder?
       ★ {selected.score.toFixed(1)} · View photos and reviews
     </button>
     <button type="button" aria-label="Close preview" onClick={()=>show(undefined)}>✕</button>
-  </div>}
+  </div>}</div>
   {error && <p role="status">{error}</p>}
   {venues.length>located.length && <p className="photo-rule">{venues.length-located.length} {venues.length-located.length===1?"property needs an address pin":"properties need address pins"}. All matching properties are listed below.</p>}
   {!venues.length && <p>No reviewed bathrooms match these filters.</p>}

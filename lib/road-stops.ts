@@ -3,6 +3,8 @@
 export type RoadStop = {
   name: string;
   at: number;
+  exit?:number;
+  accessNote?:string;
   address: string;
   source: string;
   kind:
@@ -113,6 +115,7 @@ export const roadStops: RoadStop[] = [
   },
   {
     name: "Shell · Lenwood",
+    exit:178,
     at: 105,
     address: "2870 Lenwood Road, Barstow, CA",
     kind: "Operator",
@@ -122,6 +125,7 @@ export const roadStops: RoadStop[] = [
   },
   {
     name: "EddieWorld",
+    exit:194,
     at: 120,
     address: "36017 Calico Road, Yermo, CA",
     kind: "Operator",
@@ -142,11 +146,13 @@ export const roadStops: RoadStop[] = [
   },
   {
     name: "Shell · Cima Road",
+    exit:272,
+    accessNote:"Shell lists 24-hour fuel only. Call to confirm restroom access, hours and purchase rules.",
     at: 198,
     address: "65845 Cima Rd, Nipton, CA",
     kind: "Directory",
     phone: "760-856-2258",
-    source: "https://truckerguideapp.com/local-truck-stops/shell-262253",
+    source: "https://find.shell.com/us/fuel/10052314-65845-cima-rd/en_US",
   },
   {
     name: "Flying J #513 · Exit 1",
@@ -233,6 +239,15 @@ export function roadId(s: RoadStop) {
 }
 export const roadById = new Map(roadStops.map((s) => [roadId(s), s]));
 
+// Let the user compare the same trip with and without a stop in Maps.
+// The maps app chooses the origin. PEEVUE never puts a GPS fix in the URL.
+export function tripPreview(mode:"north"|"south", stop?:RoadStop, unavailable=new Set<string>()){
+  if(stop && (stop.caution || unavailable.has(roadId(stop)) || (stop.direction && stop.direction!==mode)))return null;
+  const params=new URLSearchParams({api:"1",travelmode:"driving",destination:mode==="north"?"Las Vegas, NV":"Los Angeles, CA"});
+  if(stop) params.set("waypoints",stop.pin || stop.address);
+  return "https://www.google.com/maps/dir/?"+params;
+}
+
 export function offlinePlan(
   mode: "north" | "south",
   plan: ReturnType<typeof roadPlan>,
@@ -250,7 +265,7 @@ export function offlinePlan(
     "", "Stops",
     ...plan.rows.map(({stop:s,distance}) => [
       "~"+Math.max(0,Math.round(distance))+" mi • "+s.name,
-      s.address, s.phone, s.service, s.caution,
+      s.exit ? "I-15 Exit "+s.exit : "", s.address, s.accessNote, s.phone, s.service, s.caution,
       s.kind === "Directory" || s.kind === "Travel center" ? "Restroom access unconfirmed" : "",
       s.source,
     ].filter(Boolean).join("\n")),

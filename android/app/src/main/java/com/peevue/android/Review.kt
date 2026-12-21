@@ -74,6 +74,8 @@ class Draft(initial: JSONObject? = null, camera: Boolean = false, display: Strin
     var notes by mutableStateOf("")
     var rating by mutableIntStateOf(0)
     var tags by mutableStateOf(emptyList<String>())
+    var facts by mutableStateOf(emptyMap<String,String>())
+    var categories by mutableStateOf(List(5){"Auto"})
     var captions by mutableStateOf(List(5){""})
     var autosave by mutableStateOf(false)
     var images by mutableStateOf(emptyList<ByteArray>())
@@ -122,6 +124,7 @@ class Draft(initial: JSONObject? = null, camera: Boolean = false, display: Strin
             "body" to text,
             "visited" to visited.toString(),
             "consent" to true,
+            "roomDetails" to json("facts" to JSONObject(facts), "categories" to JSONArray(categories.take(images.size)), "emptyPhotos" to consent),
             "website" to "",
             "venueId" to venue.ifBlank { null },
             "bathroomId" to room.ifBlank { null },
@@ -182,7 +185,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
     val v = venues.find { it.s("id") == d.venue }
     val file = draftFile(ctx, store.user)
     var saved by remember(file) { mutableStateOf(file.exists() && !d.autosave) }
-    LaunchedEffect(d.autosave,d.facilityNote,d.notes,d.name,d.venue,d.property,d.address,d.type,d.access,d.area,d.room,d.gender,d.rating,d.tags,d.visited,d.location,d.images,d.captions) {
+    LaunchedEffect(d.autosave,d.facilityNote,d.notes,d.name,d.venue,d.property,d.address,d.type,d.access,d.area,d.room,d.gender,d.rating,d.tags,d.visited,d.location,d.images,d.captions,d.facts,d.categories) {
         if(d.autosave) {
             kotlinx.coroutines.delay(450)
             if(store.draft===d) runCatching { d.persist(file) }.onFailure { store.notice="Unable to save this draft." }
@@ -213,6 +216,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 store,
                 d.images,
                 onChange = { next ->
+                    d.categories=List(5) { i -> next.getOrNull(i)?.let { d.categories.getOrNull(d.images.indexOf(it)) } ?: "Auto" }
                     d.captions=List(5) { i -> next.getOrNull(i)?.let { d.captions.getOrNull(d.images.indexOf(it)) }.orEmpty() }
                     d.images = next
                 },
@@ -221,6 +225,10 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 onStarted = { d.startCamera = false },
             )
             d.images.indices.forEach { i ->
+                if(store.feed.has("roomForm")) Choice("Photo "+(i+1)+" group", d.categories[i],
+                    listOf("Auto","Entrance","Sinks","Stalls","Accessibility","Changing station","Other")) { value ->
+                    d.categories=d.categories.toMutableList().apply { set(i,value) }
+                }
                 Field("Caption for photo "+(i+1),d.captions[i]) { text -> d.captions=d.captions.toMutableList().apply{set(i,text)} }
             }
             Hint(
@@ -323,7 +331,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
         }
         Panel {
             Heading("Bathroom")
-            val labels = rooms.associateBy { it.s("location") + " · " + it.s("gender") }
+            val labels = roomLabels(rooms)
             if (rooms.isNotEmpty())
                 Choice(
                     "Bathroom",
@@ -352,6 +360,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 }
             }
         }
+        RoomFields(store.feed.rows("roomForm"),d)
         Panel {
             Field("Public display name", d.name) { d.name = it }
             TextButton({
@@ -381,7 +390,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 else "Linked to your PEEVUE account"
             )
             Check(
-                "I visited this bathroom, confirmed the address and agree to publish my name, review, photos and venue after moderation.",
+                "My photos show empty restrooms with no people or reflections of people. I visited this bathroom, confirmed the address and agree to publish my name, review, photos and venue after moderation.",
                 d.consent,
             ) {
                 d.consent = it
@@ -414,7 +423,7 @@ fun draftFile(context: android.content.Context, user:String?):java.io.File {
     return file
 }
 fun Draft.persist(file:java.io.File) {
-    val data=json("id" to id,"receipt" to receipt,"venue" to venue,"room" to room,"property" to property,"address" to address,"area" to area,"type" to type,"access" to access,"location" to location,"gender" to gender,"name" to name,"facilityNote" to facilityNote,"notes" to notes,"visited" to visited.toString(),"rating" to rating,"tags" to JSONArray(tags),"captions" to JSONArray(captions),"images" to JSONArray(images.map { android.util.Base64.encodeToString(it,android.util.Base64.NO_WRAP) }))
+    val data=json("id" to id,"receipt" to receipt,"venue" to venue,"room" to room,"property" to property,"address" to address,"area" to area,"type" to type,"access" to access,"location" to location,"gender" to gender,"name" to name,"facilityNote" to facilityNote,"notes" to notes,"visited" to visited.toString(),"rating" to rating,"tags" to JSONArray(tags),"facts" to JSONObject(facts),"categories" to JSONArray(categories),"captions" to JSONArray(captions),"images" to JSONArray(images.map { android.util.Base64.encodeToString(it,android.util.Base64.NO_WRAP) }))
     val atomic=android.util.AtomicFile(file)
     val stream=atomic.startWrite()
     try{stream.write(data.toString().toByteArray());atomic.finishWrite(stream)}catch(e:Exception){atomic.failWrite(stream);throw e}
@@ -422,6 +431,44 @@ fun Draft.persist(file:java.io.File) {
 fun Draft.restore(file:java.io.File) {
     val data=JSONObject(file.readText())
     id=data.s("id");receipt=data.s("receipt");venue=data.s("venue");room=data.s("room");property=data.s("property");address=data.s("address");area=data.s("area");type=data.s("type");access=data.s("access");location=data.s("location");gender=data.s("gender");name=data.s("name");facilityNote=data.s("facilityNote");notes=data.s("notes");visited=LocalDate.parse(data.s("visited"));rating=data.optInt("rating");tags=data.strings("tags")
+    facts=data.optJSONObject("facts")?.let { obj -> obj.keys().asSequence().associateWith { obj.s(it) } }.orEmpty()
+    categories=data.strings("categories").takeIf { it.size==5 } ?: List(5){"Auto"}
     captions=data.strings("captions");images=data.strings("images").map { android.util.Base64.decode(it,android.util.Base64.NO_WRAP) }
     consent=false;autosave=true
+}
+
+internal fun roomLabels(rooms: List<JSONObject>) = rooms.mapIndexed { index, room ->
+    ("#"+(index+1)+" · "+room.s("location")+" · "+room.s("gender")) to room
+}.toMap()
+
+@Composable
+private fun RoomFields(sections:List<JSONObject>, d:Draft) {
+    if(sections.isEmpty()) return
+    Panel {
+        Heading("Optional restroom details")
+        Hint("Leave unknowns blank. Never include door codes.")
+        sections.forEach { section ->
+            var expanded by remember(section.s("title")) { mutableStateOf(false) }
+            TextButton({expanded = !expanded}) { Text((if(expanded) "− " else "+ ")+section.s("title")) }
+            if(expanded) {
+                if(section.s("title")=="Restroom hours") Hint("Use 24-hour local times. Enter 00:00 for both for all day. Use 135 for Mon, Wed and Fri.")
+                section.rows("fields").forEach { field ->
+                    val key=field.s("key")
+                    if(!key.startsWith("Custom") || d.facts["Days"]=="Custom") {
+                        val options=field.strings("options")
+                        val value=d.facts[key].orEmpty()
+                        val update:(String)->Unit = { text ->
+                            d.facts=d.facts.toMutableMap().apply {
+                                if(text.isBlank() || (options.isNotEmpty() && text=="Unknown")) remove(key)
+                                else put(key,text.take(field.optInt("limit",120)))
+                                if(key=="Days") remove("Custom days (1 Mon to 7 Sun)")
+                            }
+                        }
+                        if(options.isEmpty()) Field(key,value) { update(it) }
+                        else Choice(key,value.ifBlank{"Unknown"},listOf("Unknown")+options,update)
+                    }
+                }
+            }
+        }
+    }
 }

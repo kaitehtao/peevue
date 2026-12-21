@@ -6,6 +6,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReviewTest {
+    @Test fun onlyOneRoomCanSatisfyAllFilters() {
+        val a=json("features" to JSONArray(listOf("Accessible")), "score" to 4, "id" to "east")
+        val b=json("features" to JSONArray(listOf("Family")), "score" to 5, "closed" to true)
+        val venue=json("bathrooms" to JSONArray(listOf(a,b)))
+        assertNull(venue.matchingRoom(setOf("Accessible","Family"),0,false))
+        assertNull(venue.matchingRoom(setOf("Family"),0,true))
+        assertNull(venue.matchingRoom(setOf("Accessible"),5,true))
+        assertEquals("east",venue.matchingRoom(setOf("Accessible"),4,true)?.s("id"))
+    }
+
+    @Test fun detailsUseReviewPayload() {
+        val draft=valid()
+        draft.facts=mapOf("Parking" to "Paid")
+        val details=draft.submission().getJSONObject("roomDetails")
+        assertEquals("Paid",details.getJSONObject("facts").getString("Parking"))
+        assertTrue(details.getBoolean("emptyPhotos"))
+    }
+
     @Test fun finderHonorsReportConflictsAndClosures() {
         val venue = json("finder" to json("kind" to "restricted","avoid" to JSONArray(listOf("Accessible","No purchase"))))
         assertFalse(venue.allowsFinder(setOf("Accessible")))

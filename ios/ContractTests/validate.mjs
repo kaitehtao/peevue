@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { submissionSchema } from "../../lib/community.ts";
+import { roomInput } from "../../lib/room-details.ts";
 import { sanitizeJpeg } from "../../lib/photo.ts";
 
 // Parse requests entirely in memory. Never send a fixture to the live Worker.
@@ -13,7 +14,12 @@ for (let i = 0; i < lines.length; i += 2) {
     body: Buffer.from(lines[i + 1], "base64"),
   });
   const values = await request.formData();
-  const parsed = submissionSchema.parse(JSON.parse(values.get("submission")));
+  const payload = JSON.parse(values.get("submission"));
+  const parsed = submissionSchema.parse(payload);
+  const details = roomInput(parsed.visited,values.getAll("photos").length).parse(payload.roomDetails);
+  assert.equal(details.facts.Parking, "Paid");
+  assert.deepEqual(details.categories, ["Entrance"]);
+  assert.equal(details.emptyPhotos, true);
   if (i === 2) assert.equal(parsed.body, "Cleanliness: 4/5");
   if (i === 4) assert.equal(parsed.body, "Cleanliness: 4/5 · No soap");
   assert.match(values.get("receipt"), /^[0-9a-f-]{36}$/i);

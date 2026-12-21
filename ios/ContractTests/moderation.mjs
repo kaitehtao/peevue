@@ -42,10 +42,10 @@ export async function verifyModeration(contentType, payload) {
         },
         async insert(r) {
           await db.query(`insert into community_reviews
-            (id,receipt_hash,proposed_venue,proposed_bathroom,display_name,rating,body,visited,photo_keys,status)
-            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+            (id,receipt_hash,proposed_venue,proposed_bathroom,display_name,rating,body,visited,photo_keys,status,room_details)
+            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
             [r.id,r.receipt_hash,JSON.stringify(r.proposed_venue),JSON.stringify(r.proposed_bathroom),
-             r.display_name,r.rating,r.body,r.visited,r.photo_keys,r.status]);
+             r.display_name,r.rating,r.body,r.visited,r.photo_keys,r.status,JSON.stringify(r.room_details)]);
           return {};
         },
       };
@@ -72,6 +72,8 @@ export async function verifyModeration(contentType, payload) {
         export { setup } from "@/lib/supabase-server";`, resolveDir:process.cwd() },
       platform:"node",format:"esm",bundle:true,write:false,
       plugins:[{name:"offline",setup(b) {
+        b.onResolve({filter:/^cloudflare:workers$/},({path})=>({path,namespace:"cloud"}));
+        b.onLoad({filter:/.*/,namespace:"cloud"},()=>({contents:"export const env={};"}));
         b.onResolve({filter:/^@\/lib\/(supabase-server|automatic-location)$/},({path})=>({path,namespace:"offline"}));
         b.onLoad({filter:/.*/,namespace:"offline"},({path})=>({contents:path.endsWith("location")
           ? "export const withAddressPin = v => ({...v,latitude:36.12,longitude:-115.17})"
@@ -99,6 +101,8 @@ export async function verifyModeration(contentType, payload) {
     assert.equal((await getPhoto()).status,404);
     const row=async()=> (await db.query("select *,updated_at::text as stamp from community_reviews where id=$1",[id])).rows[0];
     const original=await row();
+    assert.equal(original.room_details.facts.Parking,"Paid");
+    assert.equal(original.room_details.groups[key],"Entrance");
     async function moderate(status) {
       const updatedAt=(await row()).stamp;
       const response=await api.admin.POST(post("application/json",JSON.stringify({id,status,updatedAt,note:"Local check",photos:[key],venue:original.proposed_venue,bathroom:original.proposed_bathroom})));
@@ -114,6 +118,7 @@ export async function verifyModeration(contentType, payload) {
     await assert.rejects(mobile({photos:[crypto.randomUUID()+".jpg"]}), /409/);
     assert.equal((await mobile()).status,200);
     await assert.rejects(mobile(), /409/);
+    assert.deepEqual((await row()).room_details,original.room_details);
     const published=await getPhoto();
     assert.equal(published.status,200);
     assert.deepEqual(new Uint8Array(await published.arrayBuffer()),objects.get(key));

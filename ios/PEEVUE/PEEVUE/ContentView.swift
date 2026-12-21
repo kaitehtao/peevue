@@ -61,6 +61,7 @@ struct ContentView: View {
   @State private var query = ""
   @State private var selected: Venue?
   @State private var composing = false
+  @State private var startRoom = ""
   @State private var startVenue = ""
   @State private var mapMode = false
   @State private var receipt = false
@@ -90,7 +91,8 @@ struct ContentView: View {
       self.error = "Couldn’t refresh PEEVUE. Check your connection."
     }
   }
-  func compose(_ venue: String = "", camera: Bool = false) {
+  func compose(_ venue: String = "", room: String = "", camera: Bool = false) {
+    startRoom = room
     startVenue = venue
     cameraFirst = camera
     composing = true
@@ -105,7 +107,7 @@ struct ContentView: View {
   var body: some View {
     let candidates = venues.filter {
       $0.matches(query) && (!favorites || personal.saved.contains($0.id))
-        && $0.score >= Double(minimum) && needs.isSubset(of: Set($0.features ?? []))
+        && $0.matchingRoom(needs, minimum, urgent: urgent) != nil
         && (!urgent || (locator.here != nil && $0.position != nil && $0.facility?.closed != true && $0.status.allows(needs)))
     }
     let key = urgent && routing && locator.here != nil && !candidates.isEmpty
@@ -282,6 +284,9 @@ struct ContentView: View {
                     cover: personal.cover(for: venue, in: feed?.reviews ?? []))
                 }.buttonStyle(.plain)
                 if urgent {
+                  if let match = venue.matchingRoom(needs, minimum, urgent: true) {
+                    Text(match.location + " · " + (match.hoursLabel ?? "Restroom hours unknown")).font(.callout)
+                  }
                   FinderLink(venue:venue,walk:walk,seconds:activePlan.results[venue.id]?.seconds)
                 }
               }
@@ -313,8 +318,9 @@ struct ContentView: View {
       .navigationDestination(item: $selected) { venue in
         VenueDetail(
           venue: venue, here:locator.here, reviews: feed?.reviews.filter { $0.venueId == venue.id } ?? [],
+          initialRoom: urgent ? venue.matchingRoom(needs, minimum, urgent: true)?.id : nil,
           enabled: feed?.contributionsEnabled == true
-        ) { compose(venue.id) }
+        ) { compose(venue.id, room: $0) }
       }
     }
     .foregroundStyle(Color.pine).tint(.pine).preferredColorScheme(.light)
@@ -368,7 +374,7 @@ struct ContentView: View {
       }.environmentObject(inbox)
     }
     .sheet(isPresented: $composing) {
-      Compose(venues: venues, initial: startVenue, cameraFirst: cameraFirst) { receipt = true }
+      Compose(venues: venues, sections: feed?.roomForm ?? [], room: startRoom, initial: startVenue, cameraFirst: cameraFirst) { receipt = true }
         .tint(.pine).preferredColorScheme(.light)
     }
     .alert("Review received", isPresented: $receipt) {
@@ -453,8 +459,11 @@ struct VenueDetail: View {
   let here: CLLocation?
   @State private var sort = "Newest"
   let reviews: [Review]
+  let initialRoom: String?
   let enabled: Bool
-  let compose: () -> Void
+  @State private var chosen: String?
+  var roomID: String { chosen ?? initialRoom ?? "" }
+  let compose: (String) -> Void
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
@@ -490,15 +499,22 @@ struct VenueDetail: View {
           Label(venue.address, systemImage: "arrow.triangle.turn.up.right.diamond.fill")
         }
         if enabled {
-          Button(action: compose) {
+          Button(action: { compose(roomID) }) {
             Label("Review this place", systemImage: "camera.fill")
               .foregroundStyle(.white).frame(maxWidth: .infinity)
           }.buttonStyle(.borderedProminent).controlSize(.large)
         }
+        Picker("Restroom", selection: Binding(get: { roomID }, set: { chosen = $0 })) {
+          Text("All restrooms").tag("")
+          ForEach(venue.bathrooms) { room in Text(room.location + " · " + room.gender).tag(room.id) }
+        }
+        if let room = venue.bathrooms.first(where: { $0.id == roomID }) {
+          RoomCard(room: room, reviews: reviews.filter { personal.visible($0) })
+        }
         Picker("Review order", selection:$sort) {
           ForEach(["Newest","Highest","Lowest"],id:\.self) { Text($0) }
         }.pickerStyle(.segmented)
-        ForEach(reviews.filter { personal.visible($0) }.sorted { a,b in
+        ForEach(reviews.filter { personal.visible($0) && (roomID.isEmpty || roomID == $0.bathroomId) }.sorted { a,b in
           if sort == "Newest" { return a.visited > b.visited }
           return sort == "Highest" ? a.rating > b.rating : a.rating < b.rating
         }) { review in
@@ -513,6 +529,7 @@ struct VenueDetail: View {
               Text("\(room.location) · \(room.gender)").font(.subheadline.bold())
             }
             Text(review.body)
+            ForEach(review.observations ?? [], id: \.self) { Text($0).font(.callout) }
             if let reply=review.response { Text("Facility manager · "+reply).font(.callout) }
             ReviewControls(review: review)
             if !review.photos.isEmpty {

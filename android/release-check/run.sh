@@ -11,7 +11,7 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/36.0.0:$PATH
 }
 key="${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
 sdk="$ANDROID_HOME/platforms/android-36/android.jar"
-apk="$PWD/app/build/outputs/apk/release/app-release-unsigned.apk"
+apk="${PEEVUE_TEST_APK:-$PWD/app/build/outputs/apk/release/app-release-unsigned.apk}"
 bundle="$PWD/app/build/outputs/bundle/release/app-release.aab"
 src="$PWD/release-check"
 python3 check-diagnostics.py "$bundle"

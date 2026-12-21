@@ -14,6 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { quickReview, ratingLabels, todayInVegas, type Venue } from "@/lib/community";
 import { browserClient, sessionHeaders } from "@/lib/supabase-browser";
 import { YelpField } from "./yelp-field";
+import {roomForm,photoGroups} from "@/lib/room-details";
 import { BathroomFields } from "./bathroom-fields";
 import type { BathroomInput } from "@/lib/community";
 import { blankVenue, VenueFields } from "./venue-fields";
@@ -48,10 +49,11 @@ export function Submission({
     [receipt,setReceipt] = useState<string>(() => crypto.randomUUID());
   const [facilityNote,describe]=useState("");
   const [auto,save]=useState(false),[key,owner]=useState(""),[saved,offer]=useState<LocalDraft>(),[captions,caption]=useState<string[]>([]),[comment,write]=useState(""),[visited,date]=useState(todayInVegas());
-  const draft=useMemo(()=>({venue,venueId,bathroom,bathroomId,rating,files,captions,facilityNote,body:comment,visited,id,receipt,saved:Date.now()}),[venue,venueId,bathroom,bathroomId,rating,files,captions,facilityNote,comment,visited,id,receipt]);
+  const [facts,setFacts]=useState<Record<string,string>>({}),[categories,group]=useState<string[]>([]);
+  const draft=useMemo(()=>({venue,venueId,bathroom,bathroomId,rating,files,captions,facts,categories,facilityNote,body:comment,visited,id,receipt,saved:Date.now()}),[venue,venueId,bathroom,bathroomId,rating,files,captions,facts,categories,facilityNote,comment,visited,id,receipt]);
   function clear(){save(false);offer(undefined);void draftStore(key,null).catch(()=>setError("Could not remove the saved draft. Clear site data."))}
   useEffect(()=>{if(auto&&key&&!busy){const timer=setTimeout(()=>void draftStore(key,draft).catch(()=>setError("Draft could not be saved on this device.")),400);return()=>clearTimeout(timer)}},[draft,auto,key,busy]);
-  function resume(d:LocalDraft){setId(d.id);setReceipt(d.receipt);setVenue(d.venue);setVenueId(d.venueId);setBathroom(d.bathroom);setBathroomId(d.bathroomId);setRating(d.rating);setFiles(d.files);caption(d.captions);describe(d.facilityNote||"");write(d.body);date(d.visited);offer(undefined);save(true)}
+  function resume(d:LocalDraft){setId(d.id);setReceipt(d.receipt);setVenue(d.venue);setVenueId(d.venueId);setBathroom(d.bathroom);setBathroomId(d.bathroomId);setRating(d.rating);setFiles(d.files);caption(d.captions);setFacts(d.facts||{});group(d.categories||[]);describe(d.facilityNote||"");write(d.body);date(d.visited);offer(undefined);save(true)}
 
   const matches=useMemo(()=>suggestions(venue,venues).slice(0,4),[venue,venues]);
   const previews = useMemo(
@@ -107,6 +109,7 @@ export function Submission({
         body: combined,
         passcode: fields.get("passcode") || "",
         visited: fields.get("visited"),
+        roomDetails:{facts,categories:files.map((_,i)=>categories[i]||"Auto"),emptyPhotos:fields.get("consent")==="on"},
         consent: fields.get("consent") === "on",
         website: fields.get("website") || "",
       }),
@@ -186,6 +189,21 @@ export function Submission({
             <YelpField value={yelpUrl} onChange={setYelpUrl}/>
             <label>Choose a bathroom<select value={bathroomId} onChange={e=>setBathroomId(e.target.value)}><option value="new">Add another bathroom at this property</option>{(venues.find(v=>v.id===venueId)?.bathrooms || []).map(b=><option key={b.id} value={b.id}>{b.location} · {b.gender}</option>)}</select></label>
             {bathroomId === "new" && <BathroomFields value={bathroom} onChange={setBathroom}/>}
+            <p>Optional details for this restroom only. Leave unknowns blank. Never include door codes.</p>
+            {roomForm.map(section=><details key={section.title} className="roomInfo">
+              <summary>{section.title}</summary>
+              {section.title==="Restroom hours"&&<p>Use local times. Choose midnight for both for 24 hours. Enter custom days as digits, e.g. 135 for Mon, Wed and Fri.</p>}
+              {section.fields.map(({key,options,limit})=>{
+                if(key.startsWith("Custom")&&facts.Days!=="Custom")return null;
+                const props={value:facts[key]||"",onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLSelectElement>)=>{
+                  const next={...facts,[key]:e.target.value};
+                  if(!next[key])delete next[key];
+                  if(key==="Days")delete next["Custom days (1 Mon to 7 Sun)"];
+                  setFacts(next);
+                }};
+                return <label key={key}>{key}{options.length?<select {...props}><option value="">Unknown</option>{options.map(o=><option key={o}>{o}</option>)}</select>:<input {...props} maxLength={limit} type={key.includes("HH:mm")?"time":key.includes("YYYY")?"date":"text"}/>}</label>
+              })}
+            </details>)}
             <fieldset>
               <legend>How clean was it?</legend>
               <RadioGroup
@@ -279,7 +297,7 @@ export function Submission({
                 Empty spaces only. No people, reflections of people, or personal
                 information. Use photos you took.
               </p>
-              {files.map((_,i)=><label key={i}>Photo {i+1} caption<input maxLength={140} value={captions[i]||""} onChange={e=>caption(files.map((_,j)=>i===j?e.target.value:captions[j]||""))}/></label>)}
+              {files.map((_,i)=><label key={i}>Photo {i+1} group<select value={categories[i]||"Auto"} onChange={e=>group(files.map((_,j)=>j===i?e.target.value:categories[j]||"Auto"))}>{["Auto",...photoGroups].map(g=><option key={g}>{g}</option>)}</select>Caption<input maxLength={140} value={captions[i]||""} onChange={e=>caption(files.map((_,j)=>i===j?e.target.value:captions[j]||""))}/></label>)}
               <div className="upload-previews">
                 {previews.map((p, i) => (
                   <div key={p}>
@@ -288,7 +306,7 @@ export function Submission({
                       type="button"
                       aria-label={"Remove photo " + (i + 1)}
                       onClick={() =>
-                        {setFiles((old) => old.filter((_, j) => i !== j));caption(files.map((_,j)=>captions[j]||"").filter((_,j)=>i!==j))}
+                        {group(files.map((_,j)=>categories[j]||"Auto").filter((_,j)=>i!==j));setFiles((old) => old.filter((_, j) => i !== j));caption(files.map((_,j)=>captions[j]||"").filter((_,j)=>i!==j))}
                       }
                     >
                       <X size={14} />
@@ -303,7 +321,7 @@ export function Submission({
             </label>
             <label className="consent">
               <input name="consent" type="checkbox" required />I confirm this is
-              my own experience, the bathroom address is correct, and my review,
+              my own experience, all photos show empty restrooms with no people or reflections of people, the bathroom address is correct, and my review,
               photos, display name, and venue location may be published after
               moderation.
             </label>

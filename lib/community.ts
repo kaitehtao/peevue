@@ -80,7 +80,10 @@ export const venueSchema = z
 export const bathroomTypes = ["Men’s", "Women’s", "Unisex", "Family", "Not specified"] as const;
 export const bathroomSchema = z.object({ location: text(2, 120), gender: z.enum(bathroomTypes) });
 export type BathroomInput = z.infer<typeof bathroomSchema>;
-export type Bathroom = BathroomInput & { id: string; venueId: string; score: number; count: number; photos: string[] };
+export type Bathroom = BathroomInput & {
+  summary?:ReturnType<typeof import("./room-details").roomSummary>;
+  features?:string[];closed?:boolean;hoursLabel?:string;
+ id: string; venueId: string; score: number; count: number; photos: string[] };
 export const reviewContentSchema = z.object({
     name: text(2, 50),
     rating: z.number().int().min(1).max(5),
@@ -132,6 +135,7 @@ export type Venue = VenueInput & {
   photos: string[];
 };
 export type Review = {
+  observations?:string[]; photoGroups?:string[];
   response?:string;
   profileId?: string | null;
   id: string;

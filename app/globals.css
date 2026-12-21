@@ -169,3 +169,10 @@
 .pvPreview img {object-fit:cover;border-radius:10px}
 .pvPreview button {text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .pvPreview button:last-child {margin-left:auto;padding:10px}
+
+.roomInfo { padding: .8rem; margin-block: .65rem; border: 1px solid #9aafa9; border-radius: 14px; overflow-wrap:anywhere; }
+.roomInfo summary { cursor:pointer; font-weight:700; padding:.75rem 0; }
+.roomInfo label { display:grid; gap:.25rem; margin-top:.65rem; }
+.roomInfo :is(input,select) { min-height:44px; width:100%; min-width:0; }
+
+.review-map .pvPin:focus-visible { outline: 4px solid #163a93; outline-offset:3px; }

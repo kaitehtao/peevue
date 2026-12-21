@@ -66,3 +66,7 @@ Both production hosts served the north, south and valley guide entry pages. Each
 - **Kane–Baker.** [BLM’s route to Afton Canyon](https://www.blm.gov/visit/afton-canyon) includes three miles of graded dirt road. It remains excluded from urgent freeway recommendations.
 
 Keep all three warnings in both directions. Record dated operator confirmation or field observations before reducing any gap. The connected-device check found a previously recognized iPhone 15 Pro Max unavailable to Xcode and no authorized Android phone. Simulator results do not satisfy the hardware checklist.
+
+### December 21, 2026
+
+Both production hosts passed HTTP checks for the three guide entry points and the reviews endpoint. A separate non-posting PEEVUE Test 1.4 (11) launched on a registered iPhone 15 Pro Max. The Xcode interaction service offered only simulators for UI automation. No Android handset was attached. The camera, location permission variants, offline access, screen readers and navigation timing still need field checks. The [Phase 3 notes](phase-three-restrooms.md) record exit sources, detour comparison and unchanged gaps.

@@ -340,7 +340,7 @@ fun App(store: Store) {
                         route = "Place"
                     }
                 "Place" ->
-                    if (venue != null) Details(store, venue) { compose(venue, false) }
+                    if (venue != null) Details(store, venue) { room -> compose(venue, false); store.draft?.room=room }
                     else TextButton({ back() }) { Text("Return to Explore") }
                 "Review" ->
                     store.draft?.let {
@@ -398,7 +398,7 @@ fun Explore(store: Store, select: (String) -> Unit) {
             .rows("venues")
             .filter { v ->
                 (!favorites || v.s("id") in store.saved) &&
-                    v.optDouble("score") >= minimum && v.strings("features").containsAll(needs) &&
+                    v.matchingRoom(needs,minimum,urgent) != null &&
                     (!urgent || (pos != null && meters(v).isFinite() && meters(v) < Float.MAX_VALUE && v.allowsFinder(needs))) &&
                     (v.optJSONObject("facility")?.let { it.s("description").contains(query.trim(),true) || it.s("city").contains(query.trim(),true) } == true || listOf("name", "address", "area", "type").any {
                         v.s(it).contains(query.trim(), true)
@@ -439,6 +439,14 @@ fun Explore(store: Store, select: (String) -> Unit) {
                 FilterChip(walk, {walk=true}, { Text("Walk") })
                 FilterChip(!walk, {walk=false}, { Text("Drive") })
                 Hint("Straight-line miles · Time in Maps")
+            }
+            if(store.feed.optBoolean("webRouteTimes")) {
+                TextButton({
+                    val filters=Uri.encode(needs.sorted().joinToString(","))
+                    val mode=if(walk) "walking" else "driving"
+                    ctx.open("$SITE/#compare=$mode&needs=$filters&minimum=$minimum")
+                }) { Text("Compare route times on peevue.com ↗") }
+                Hint("The browser asks separately for location. Choose whether to share it with Apple Maps.")
             }
         }
         if (!urgent) {
@@ -532,6 +540,7 @@ fun Explore(store: Store, select: (String) -> Unit) {
                             )
                             Hint(v.finderLabel())
                             if (urgent) {
+                                v.matchingRoom(needs,minimum,true)?.let { Hint(it.s("location")+" · "+it.s("hoursLabel").ifBlank{"Restroom hours unknown"}) }
                                 val mode = if(walk) "walking" else "driving"
                                 TextButton({ctx.open("https://www.google.com/maps/dir/?api=1&destination="+v.s("latitude")+","+v.s("longitude")+"&travelmode="+mode)}) {
                                     Text(if(walk) "Walk · Google Maps ↗" else "Drive · Google Maps ↗")
@@ -557,6 +566,12 @@ fun Explore(store: Store, select: (String) -> Unit) {
             }
     }
 }
+
+internal fun JSONObject.matchingRoom(needs:Set<String>, minimum:Int, urgent:Boolean) =
+    rows("bathrooms").firstOrNull { room ->
+        (!urgent || !room.optBoolean("closed")) && room.optDouble("score",optDouble("score"))>=minimum &&
+            (if(room.has("features")) room.strings("features") else strings("features")).containsAll(needs)
+    }
 
 internal fun JSONObject.allowsFinder(needs: Set<String>): Boolean {
     val status = optJSONObject("finder")
@@ -663,7 +678,11 @@ fun MapPanel(venues: List<JSONObject>, store: Store, select: (String) -> Unit) {
 }
 
 @Composable
-fun Details(store: Store, v: JSONObject, review: () -> Unit) {
+fun Details(store: Store, v: JSONObject, review: (String) -> Unit) {
+    var chosen by remember(v.s("id")) { mutableStateOf("") }
+    val labels=roomLabels(v.rows("bathrooms"))
+    val selected=labels.entries.find { it.value.s("id")==chosen }
+    val visible=store.visible(v.s("id")).filter { chosen.isEmpty() || it.s("bathroomId")==chosen }
     val ctx = LocalContext.current
     val id = v.s("id")
     var sort by remember { mutableStateOf("Newest") }
@@ -705,9 +724,27 @@ fun Details(store: Store, v: JSONObject, review: () -> Unit) {
             TextButton({ ctx.open("$SITE/bathrooms/$id") }) { Text("Website") }
         }
         if (store.feed.optBoolean("contributionsEnabled"))
-            Action("Review this place", action = review)
+            Action(if(chosen.isEmpty()) "Review this place" else "Review this restroom", action = {review(chosen)})
+        Choice("Restroom",selected?.key ?: "All restrooms",listOf("All restrooms")+labels.keys) { chosen=labels[it]?.s("id").orEmpty() }
+        selected?.value?.let { room ->
+            room.optJSONObject("summary")?.let { info ->
+                Panel {
+                    Text(room.s("hoursLabel"))
+                    Hint("Last visit · "+info.s("lastVisit"))
+                    if(info.strings("lines").none { it.startsWith("Last cleaned") }) Hint("Last cleaning unknown")
+                    Text(info.strings("ratings").joinToString(" • "))
+                    info.strings("lines").forEach { Text(it) }
+                    visible.flatMap { r -> r.strings("photos").zip(r.strings("photoGroups")) }
+                        .groupBy { it.second }.forEach { (label,photos) ->
+                            var show by remember(chosen,label) { mutableStateOf(false) }
+                            TextButton({ show = !show }) { Text(label+" ("+photos.size+")") }
+                            if(show) photos.forEach { Picture(it.first,label,Modifier.fillMaxWidth().height(235.dp)) }
+                        }
+                }
+            }
+        }
         Choice("Review order",sort,listOf("Newest","Highest","Lowest")){sort=it}
-        store.visible(id).sortedByDescending { when(sort) { "Highest" -> it.optInt("rating"); "Lowest" -> -it.optInt("rating"); else -> it.s("visited").replace("-","").toIntOrNull() ?: 0 } }.forEach { r ->
+        visible.sortedByDescending { when(sort) { "Highest" -> it.optInt("rating"); "Lowest" -> -it.optInt("rating"); else -> it.s("visited").replace("-","").toIntOrNull() ?: 0 } }.forEach { r ->
             Panel {
                 Text(r.s("name") + "  ·  ★ " + r.s("rating") + "/5", fontWeight = FontWeight.Bold)
                 Hint(
@@ -719,6 +756,7 @@ fun Details(store: Store, v: JSONObject, review: () -> Unit) {
                             .orEmpty()
                 )
                 Text(r.s("body"))
+                r.strings("observations").forEach { Hint(it) }
                 if(r.s("response").isNotBlank()) Hint("Facility manager · "+r.s("response"))
                 r.strings("photos").forEach {
                     Picture(it, "Review photo", Modifier.fillMaxWidth().height(235.dp))

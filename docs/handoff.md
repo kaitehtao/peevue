@@ -8,6 +8,16 @@ For a new checkout, run `git clone https://github.com/kaitehtao/peevue.git`. For
 
 Before switching computers, push the intended commits and confirm the remote branch matches the local commit. Keep unfinished changes off main. Use the latest branch history and Actions results to check what has actually shipped.
 
+## December 21, 2026 · Phase 3 candidates
+
+Use `codex/phase-three-restrooms` for the [1.4 implementation and release checklist](phase-three-restrooms.md). Production main remains at 62a06b5. This branch also carries the previous two release receipt commits. Both live hosts returned HTTP 200 for north, south, valley and the reviews feed before deployment. No production database, web or store release was performed for 1.4. The existing Apple 1.3 (10) page showed Waiting for Review with automatic release enabled.
+
+- Node 22.16, clean npm install, typecheck, 74 tests and production build passed. PGlite covered migration replay on existing data, invalid input, moderation and retained details. The iPhone multipart contract also passed through the Worker handlers with local PostgreSQL and mock transport.
+- iOS 1.4 (11) passed 19 unit tests plus a separate simulator UI walkthrough. The local exported IPA signature was verified as Lifetopia Corp Apple Distribution. Android 1.4 (8) passed eight release unit tests, release lint with four warnings and no errors, and the bundle checks. R8 mapping is embedded. No native libraries require symbols. The signed AAB matches the tested code and prior signer. Outputs and credentials stay out of Git.
+- A separate local development copy named PEEVUE Test (com.peevue.ios.walkthrough) was signed after registering an iPhone 15 Pro Max, installed and launched on that phone. It reads the public directory, includes the proposed form locally, disables account entry and rejects review uploads. It is a local test fixture, excluded from Git and store packages. Device UI automation listed only simulators. Camera, GPS and accessibility verification on hardware remain open.
+- The two domain-restricted Apple MapKit JS tokens exist in the Lifetopia developer dashboard. The local editor timed out, so no usable token values were saved in the workspace. No Cloudflare binding was changed. Retrieve the existing tokens from the dashboard at deployment.
+- Next, verify the new server-driven UI against a separate staging database. Apply the migration before the website. Configure and verify the domain-restricted Maps binding, then test both mobile clients. Confirm a release decision before changing production or replacing review submissions. The three I-15 gaps, physical-device checks and assistive technology checks are tracked in the release checklist.
+
 ## Project history and open work
 
 - December 14, 2026. The PEEVUE Supabase project is connected to kaitehtao/peevue through Project Settings → Integrations → GitHub. The working directory is the repository root. Deploy to production and automatic branching are off. Database migrations require a separate deployment. GitHub Actions still deploys website code from main to Cloudflare.

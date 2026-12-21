@@ -1,19 +1,33 @@
 "use client";
 import { useState, useEffect } from "react";
+import { AppleTimes } from "./apple-times";
 import { ReviewMap } from "./review-map";
 import { TodayBadge, useToday } from "./today-check";
 import { Navigation, SlidersHorizontal } from "lucide-react";
-import { nearest, requirements, finderStatus, bestThree } from "@/lib/facility";
+import {
+  isOpen,
+  nearest,
+  requirements,
+  finderStatus,
+  bestThree,
+} from "@/lib/facility";
 import type { Venue } from "@/lib/community";
 export function Finder({
   venues,
+  token,
   refresh,
   open,
 }: {
   venues: Venue[];
+  token?: string;
   refresh: () => Promise<void>;
-  open: (v: Venue) => void;
+  open: (v: Venue, id?: string) => void;
 }) {
+  const [comparison, compare] = useState("");
+  const [times, result] = useState<{
+    key: string;
+    values: (number | null)[];
+  }>();
   const [needs, pick] = useState<string[]>([]),
     [rating, rate] = useState(0),
     [point, set] = useState<GeolocationCoordinates>(),
@@ -31,19 +45,43 @@ export function Finder({
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("peevue.finder") || "{}");
-      if (Array.isArray(saved.needs)) pick(requirements.filter(n => saved.needs.includes(n)));
-      if ([0,2,3,4,5].includes(saved.rating)) rate(saved.rating);
+      if (Array.isArray(saved.needs))
+        pick(requirements.filter((n) => saved.needs.includes(n)));
+      if ([0, 2, 3, 4, 5].includes(saved.rating)) rate(saved.rating);
       if (saved.mode === "driving") travel("driving");
-    } catch { /* Storage is optional. */ }
+    } catch {
+      /* Storage is optional. */
+    }
+    const params = new URLSearchParams(location.hash.slice(1));
+    const requested = params.get("compare");
+    if (requested === "walking" || requested === "driving") {
+      travel(requested);
+      const selected = params.get("needs")?.split(",") || [];
+      pick(requirements.filter((n) => selected.includes(n)));
+      const minimum = Number(params.get("minimum"));
+      if ([0, 2, 3, 4, 5].includes(minimum)) rate(minimum);
+      say(
+        "Tap I Need to Go! to locate nearby places, then choose Compare travel times.",
+      );
+      document.getElementById("go-finder")?.scrollIntoView();
+    }
     ready(true);
   }, []);
   useEffect(() => {
     if (loaded) {
-      try { localStorage.setItem("peevue.finder", JSON.stringify({needs,rating,mode})); }
-      catch { /* Private browsing may disable storage. */ }
+      try {
+        localStorage.setItem(
+          "peevue.finder",
+          JSON.stringify({ needs, rating, mode }),
+        );
+      } catch {
+        /* Private browsing may disable storage. */
+      }
     }
-  }, [loaded,needs,rating,mode]);
+  }, [loaded, needs, rating, mode]);
   function find() {
+    compare("");
+    result(undefined);
     set(undefined);
     say("");
     if (!navigator.geolocation)
@@ -51,7 +89,9 @@ export function Finder({
         "Location is unavailable. Search for a facility or address below.",
       );
     wait(true);
-    void refresh().catch(() => say("Couldn’t refresh availability. Check listed access before leaving."));
+    void refresh().catch(() =>
+      say("Couldn’t refresh availability. Check listed access before leaving."),
+    );
     navigator.geolocation.getCurrentPosition(
       (p) => {
         wait(false);
@@ -69,20 +109,63 @@ export function Finder({
       { timeout: 12000, enableHighAccuracy: true, maximumAge: 20000 },
     );
   }
-  const choices = point
-    ? bestThree(nearest(venues, point, needs, rating, now).filter(({v}) => {
-        const status = finderStatus(v.facility, v.access, today[v.id], now);
-        return status.kind !== "closed" && !status.avoid.some(n => needs.includes(n));
-      }))
+  const candidates = point
+    ? nearest(venues, point, [], 0, now)
+        .flatMap(({ v, miles }) => {
+          const status = finderStatus(v.facility, v.access, today[v.id], now);
+          if (
+            status.kind === "closed" ||
+            status.avoid.some((n) => needs.includes(n))
+          )
+            return [];
+          const room = v.bathrooms.find((b) => {
+            const schedule = b.summary?.schedule;
+            const open = schedule ? isOpen(schedule, now) : false;
+            if (
+              b.summary?.facts.Entry === "Temporarily closed" ||
+              (schedule && !open) ||
+              (!schedule && b.closed)
+            )
+              return false;
+            return (
+              b.score >= rating &&
+              needs.every((n) =>
+                n === "Open now"
+                  ? open
+                  : (b.features ?? v.features)?.includes(n),
+              )
+            );
+          });
+          return room ? [{ v, miles, room }] : [];
+        })
+        .slice(0, 6)
     : [];
+  const routeKey =
+    point && candidates.length
+      ? JSON.stringify([
+          mode,
+          point.latitude,
+          point.longitude,
+          ...candidates.map(({ v }) => [v.id, v.latitude, v.longitude]),
+        ])
+      : "";
+  const active = !!token && !!routeKey && comparison === routeKey;
+  const routed = active && times?.key === routeKey ? times.values : undefined;
+  const choices = bestThree(candidates, routed);
+  useEffect(() => {
+    compare("");
+    result(undefined);
+  }, [routeKey, token]);
   return (
-    <section className="goBox" aria-label="Nearest restroom">
+    <section id="go-finder" className="goBox" aria-label="Nearest restroom">
       <div className="goBar">
         <button disabled={busy} onClick={find}>
           <Navigation size={21} />
           {busy ? "Locating…" : "I Need to Go!"}
         </button>
-        <span>Up to 3 matches · GPS stays on this device</span>
+        <span>
+          Up to 3 matches · Location stays here unless you opt into route times
+        </span>
       </div>
       <details>
         <summary>
@@ -131,20 +214,59 @@ export function Finder({
           Reset requirements
         </button>
         <p>
-          Filters are saved on this device. Unknown details cannot satisfy a requirement. Amenities are reported
-          at facility level. Confirm the individual restroom before visiting.
+          Filters are saved on this device. Unknown details cannot satisfy a
+          requirement. Each match must meet your requirements in one restroom.
+          Hours and amenities are reported by visitors.
         </p>
       </details>
       <div role="status">
         {message}
+        {point && choices.length > 0 && (
+          <span>
+            {choices.length} matching{" "}
+            {choices.length === 1 ? "place" : "places"}{" "}
+            {routed ? "by route time" : "by straight-line distance"}
+          </span>
+        )}
         {point &&
           !choices.length &&
           "No matching restrooms. Adjust your requirements or search below."}
       </div>
+      {point && token && candidates.length > 0 && (
+        <div className="roomInfo">
+          <p>
+            Compare {mode} times for up to six nearby places. This sends your
+            location and their coordinates to Apple Maps for this comparison.
+          </p>
+          <button
+            onClick={() => {
+              toggleMap(false);
+              result(undefined);
+              compare(active ? "" : routeKey);
+            }}
+          >
+            {active ? "Close Apple Maps" : "Compare travel times"}
+          </button>
+          {active && (
+            <AppleTimes
+              key={routeKey}
+              token={token}
+              mode={mode}
+              origin={point}
+              places={candidates.map((c) => c.v)}
+              done={(values) => result({ key: routeKey, values })}
+            />
+          )}
+        </div>
+      )}
       {point && choices.length > 0 && (
         <>
           <div className="goBar">
-            <strong>Nearest by straight line</strong>
+            <strong>
+              {routed
+                ? "Fastest estimated times among nearby matches"
+                : "Nearest by straight line"}
+            </strong>
             {(["walking", "driving"] as const).map((t) => (
               <button
                 key={t}
@@ -155,31 +277,89 @@ export function Finder({
                 {t}
               </button>
             ))}
-            <button aria-expanded={showMap} onClick={()=>toggleMap(!showMap)}>{showMap ? "Hide map" : "Map matches"}</button>
+            {!active && (
+              <button
+                aria-expanded={showMap}
+                onClick={() => toggleMap(!showMap)}
+              >
+                {showMap ? "Hide map" : "Map matches"}
+              </button>
+            )}
             <button onClick={() => set(undefined)}>Close</button>
           </div>
-          {showMap && <ReviewMap venues={choices.map(({v})=>v)} onSelect={open} finder/>}
-          {choices.map(({ v, miles }) => (
+          {!active && showMap && (
+            <ReviewMap
+              venues={choices.map(({ v }) => v)}
+              onSelect={(v) =>
+                open(v, choices.find((c) => c.v.id === v.id)?.room.id)
+              }
+              finder
+            />
+          )}
+          {choices.map(({ v, miles, room, seconds }) => (
             <article key={v.id}>
-              <button onClick={() => open(v)}>
+              <button onClick={() => open(v, room.id)}>
                 <strong>{v.name} ↗</strong>
-                <TodayBadge id={v.id}/>
-                {!today[v.id] && <small>{finderStatus(v.facility,v.access,undefined,now).label}</small>}
+                <TodayBadge id={v.id} />
+                {!today[v.id] && (
+                  <small>
+                    {finderStatus(v.facility, v.access, undefined, now).label}
+                  </small>
+                )}
                 <small>{v.address}</small>
                 <small>
-                  ★ {v.score.toFixed(1)} · {v.access} · {v.type}
+                  ★ {room.score.toFixed(1)} · {v.access} · {v.type}
                 </small>
-                <small>{v.bathrooms[0]?.location}</small>
+                <small>
+                  {room.location} · {room.hoursLabel}
+                </small>
               </button>
               <div className="goLinks">
-                <b>{miles.toFixed(2)} mi</b>
-                <a aria-label={mode+" directions to "+v.name+" in Google Maps"} href={"https://www.google.com/maps/dir/?api=1&destination="+v.latitude+","+v.longitude+"&travelmode="+mode} target="_blank" rel="noreferrer">Google Maps ↗</a>
-                <a aria-label={mode+" directions to "+v.name+" in Apple Maps"} href={"https://maps.apple.com/?daddr="+v.latitude+","+v.longitude+"&dirflg="+(mode==="walking"?"w":"d")} target="_blank" rel="noreferrer">Apple Maps ↗</a>
+                <b>
+                  {seconds !== undefined &&
+                    Math.max(1, Math.ceil(seconds / 60)) + " min · "}
+                  {miles.toFixed(2)} mi straight line
+                </b>
+                <a
+                  aria-label={
+                    mode + " directions to " + v.name + " in Google Maps"
+                  }
+                  href={
+                    "https://www.google.com/maps/dir/?api=1&destination=" +
+                    v.latitude +
+                    "," +
+                    v.longitude +
+                    "&travelmode=" +
+                    mode
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Google Maps ↗
+                </a>
+                <a
+                  aria-label={
+                    mode + " directions to " + v.name + " in Apple Maps"
+                  }
+                  href={
+                    "https://maps.apple.com/?daddr=" +
+                    v.latitude +
+                    "," +
+                    v.longitude +
+                    "&dirflg=" +
+                    (mode === "walking" ? "w" : "d")
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Apple Maps ↗
+                </a>
               </div>
             </article>
           ))}
           <small>
-            Check travel time and route in Maps. GPS accuracy ±{Math.round(point.accuracy)} m.
+            Check travel time and route in Maps. GPS accuracy ±
+            {Math.round(point.accuracy)} m.
           </small>
         </>
       )}

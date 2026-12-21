@@ -200,3 +200,44 @@ export function bestThree<T extends {miles:number; v:{score:number}}>(
   }).sort((a,b) => (a.seconds ?? a.miles) - (b.seconds ?? b.miles) ||
     b.v.score - a.v.score || a.miles - b.miles).slice(0,3);
 }
+
+export function roomMatch(base:string[], facts:Record<string,string>, schedule:Facility["schedule"], gender:string, now=new Date()){
+  const set = new Set(base);
+  set.delete("Open now");
+  set.delete("Family");set.delete("All-gender");
+  if(gender==="Family") set.add("Family");
+  if(gender==="Unisex") set.add("All-gender");
+  for(const [key,tag] of [["Family restroom","Family"],["All-gender","All-gender"],["Changing table","Changing table"],["Wheelchair access","Accessible"]]){
+    if(facts[key]==="Yes")set.add(tag);
+    if(facts[key]==="No")set.delete(tag);
+  }
+  if(facts["Mobility barriers"] && facts["Wheelchair access"]!=="Yes")set.delete("Accessible");
+  if(facts.Entry==="Public")set.add("Public access");
+  if(facts.Entry==="Customers only"||facts.Entry==="Guests only") set.delete("Free");
+  if(facts["Purchase required"]==="No")set.add("No purchase");
+  if(facts["Purchase required"]==="Yes"){
+    set.delete("No purchase");set.delete("Free");set.delete("Public access");
+  }
+  if(facts.Entry && facts.Entry!=="Public"){set.delete("Public access");set.delete("No purchase")}
+  if(facts.Fee==="Free" && facts["Purchase required"]!=="Yes" && !["Customers only","Guests only"].includes(facts.Entry))set.add("Free");
+  if(facts.Fee==="Paid"){set.delete("Free");set.delete("No purchase")}
+  if(facts.Lock && facts.Lock!=="None")set.delete("No code");
+  if(facts.Lock==="None")set.add("No code");
+  const closed=facts.Entry==="Temporarily closed" || (!!schedule&&!isOpen(schedule,now));
+  if(closed)set.delete("Open now");
+  else if(schedule)set.add("Open now");
+  return {features:[...set],closed,hoursLabel:schedule?hoursLabel({schedule} as Facility):"Restroom hours unknown"};
+}
+
+// Keep positional alignment with the candidates sent to the routing service.
+export function routeTimes(etas:unknown,count:number){
+  if(!Array.isArray(etas)||etas.length!==count||count<1||count>6)return;
+  const times:(number|null)[]=[];
+  for(const eta of etas){
+    if(eta===null){times.push(null);continue}
+    const time=eta?.expectedTravelTime;
+    if(!Number.isFinite(time)||time<0)return;
+    times.push(time);
+  }
+  return times;
+}

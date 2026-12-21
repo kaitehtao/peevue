@@ -54,6 +54,7 @@ enum JPEG {
 struct Compose: View {
   @EnvironmentObject var account: Account
   let venues: [Venue]
+  let sections: [RoomSection]
   let cameraFirst: Bool
   let success: () -> Void
   @State private var draft: Draft
@@ -75,12 +76,14 @@ struct Compose: View {
     "Choose a rating", "Needs attention", "Could be cleaner", "Mostly clean", "Very clean",
     "Spotless",
   ]
-  init(venues: [Venue], initial: String, cameraFirst: Bool, success: @escaping () -> Void) {
+  init(venues: [Venue], sections: [RoomSection] = [], room: String = "", initial: String, cameraFirst: Bool, success: @escaping () -> Void) {
+    self.sections = sections
     self.venues = venues
     self.cameraFirst = cameraFirst
     self.success = success
     var value = Draft()
     value.venueID = initial
+    value.bathroomID = room
     _draft = State(initialValue: value)
   }
   var place: Venue? { venues.first { $0.id == draft.venueID } }
@@ -92,6 +95,7 @@ struct Compose: View {
         venueFields
         reviewFields
         bathroomFields
+        RoomFields(sections: sections, draft: $draft)
         Section {
           DisclosureGroup("Display name and visit date") {
             TextField("Public display name", text: $draft.name)
@@ -120,7 +124,7 @@ struct Compose: View {
         }
         Section {
           Toggle(
-            "I visited this bathroom, verified the address and agree to publish my name, review, photos and the venue location after moderation.",
+            "My photos show empty restrooms with no people or reflections of people. I visited this bathroom, verified the address and agree to publish my name, review, photos and the venue location after moderation.",
             isOn: $draft.consent)
           Link("PEEVUE privacy policy", destination: API.site.appending(path: "privacy"))
           Button {
@@ -243,6 +247,7 @@ struct Compose: View {
                   .clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                   .overlay(alignment: .topTrailing) {
                     Button {
+                      draft.categories?.remove(at:i); draft.categories?.append("Auto")
                       draft.captions.remove(at:i);draft.captions.append("")
                       draft.photos.remove(at: i)
                     } label: {
@@ -256,6 +261,15 @@ struct Compose: View {
         }
       }
       ForEach(draft.photos.indices,id:\.self) { i in
+        if !sections.isEmpty {
+          Picker("Photo "+String(i+1)+" group", selection: Binding(get: { draft.categories?[i] ?? "Auto" }, set: { value in
+            var groups = draft.categories ?? Array(repeating: "Auto", count: 5)
+            groups[i] = value
+            draft.categories = groups
+          })) {
+            ForEach(["Auto","Entrance","Sinks","Stalls","Accessibility","Changing station","Other"], id: \.self) { Text($0) }
+          }
+        }
         TextField("Caption for photo "+String(i+1),text:$draft.captions[i])
       }
       if draft.photos.count < 5 {

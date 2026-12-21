@@ -81,3 +81,15 @@ test("direction suggestions ignore GPS drift and remote fixes",()=>{
   assert.equal(tripDirection(a,a),undefined);
   assert.equal(tripDirection(a,{...b,latitude:40}),undefined);
 });
+
+import {tripPreview} from "../lib/road-stops.ts";
+test("detour comparison omits GPS, closed stops and wrong-way ramps",()=>{
+  const north=roadStops.find(s=>s.direction==="north"&&!s.caution);
+  assert.equal(tripPreview("south",north),null);
+  assert.equal(tripPreview("north",north,new Set([roadId(north)])),null);
+  assert.equal(tripPreview("north",roadStops.find(s=>s.caution)),null);
+  const via=new URL(tripPreview("north",north)).searchParams;
+  assert.equal(via.get("waypoints"),north.pin);
+  assert.equal(via.get("destination"),new URL(tripPreview("north")).searchParams.get("destination"));
+  assert.equal(via.has("origin"),false);
+});
