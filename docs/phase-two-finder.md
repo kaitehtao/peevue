@@ -16,3 +16,21 @@ Web and mobile changes are staged on `codex/phase-two-finder`. The proposed mobi
 Deploy the website and Worker together first. The public reviews feed adds a per-venue `finder` object with a status, display label and conflicting requirements. Old clients can ignore it. New clients on an older backend cannot apply the new same-day checks. Recheck both hosts, updated privacy text and both route orders before distributing mobile updates. Keep iOS manual release, US availability and the existing Google publishing settings. Do not replace pending submissions without a release decision.
 
 Remaining work includes reliable exit and detour times, real-device verification, testing the map with assistive technology, and optional live web and Android travel-time ranking if a suitable service becomes available. Do not send user coordinates to a public routing demo or enable billing to fill that gap.
+
+## Version 1.3 store materials
+
+### iOS Build 10
+
+I Need to Go! is easier to read. Save your restroom preferences, see up to three matches and preview photos from the map. Choose Walk or Drive and opt into Apple Maps travel times to compare nearby routes. Check the I-15 guide for gaps and save a stop list before you lose service.
+
+### TestFlight checks
+
+Check that the I Need to Go! label stays readable as the list loads. Try precise location, denied location and a manual search. Compare walking and driving, try the optional Apple Maps route times and check that filters survive relaunch. Open a map preview and both directions of the I-15 guide. Please include your device model and iOS version in feedback.
+
+### Apple review notes
+
+Version 1.3 (10). Guest browsing and guest photo reviews are available. Use the supplied review account under Account to access messaging. From Explore, open Filters, choose requirements, then tap I Need to Go! Allow location for nearby results or search manually if denied. Use the Walk or Drive menu to opt into route comparisons via Apple Maps. When routing is unavailable the app labels straight-line distances. Tap Map and select a marker for a preview. The I-15 and Las Vegas menu opens the web guide. Select a direction, expand Plan breaks and save the offline stop list. The browser uses a separate sign-in for member reports. No public submission is required.
+
+### Android Build 7
+
+I Need to Go! has a larger button with bold white text. Save your filters, see up to three matches by straight-line distance and open Google Maps for walking or driving directions. Preview locations on the map and save an offline stop list from the I-15 guide.

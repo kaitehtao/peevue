@@ -424,7 +424,13 @@ fun Explore(store: Store, select: (String) -> Unit) {
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Button(onClick={urgent=false; store.position=null; find()}) { Text("I Need to Go!") }
+            Button(
+                onClick = { urgent = false; store.position = null; find() },
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Pine, contentColor = Color.White),
+            ) {
+                Text("I Need to Go!", fontWeight = FontWeight.Bold)
+            }
             TextButton({filters=true}) { Text("Filters (" + (needs.size + if(minimum>0) 1 else 0) + ")") }
             if(urgent) TextButton({urgent=false}) {Text("Exit")}
         }

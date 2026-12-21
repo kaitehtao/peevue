@@ -208,3 +208,9 @@ The finder now uses the same closure and conflict rules across clients. Apple ro
 ### iOS 1.3 (10) contrast correction · December 21, 2026
 
 Use the corrected local export at outputs/ios/1.3-10-contrast/export/PEEVUE.ipa for the next upload. It supersedes outputs/ios/1.3-10. The iPhone 18 Pro simulator reproduced the dark-on-dark I Need to Go button. Confirmed white text and icon during loading and with the feed displayed. Clean install, typecheck, 67 web tests, production build, simulator build, iOS archive and local distribution export passed. No store upload or production change. Check the button on hardware before release.
+
+### Mobile contrast release · December 21, 2026
+
+Xcode uploaded the corrected 1.3 (10) archive from outputs/ios/1.3-10-contrast and Apple acknowledged processing. Do not upload this number again. App Store Connect requires login to verify processing and 1.2 (9) status, add Build 10 to the existing private beta and submit 1.3 for manual US release. No App Review or TestFlight review receipt yet.
+
+Use outputs/android/1.3-7-contrast/PEEVUE.aab instead of the older local 1.3-7 package. Android now uses explicit white bold text on pine and a minimum 48 dp target. Verified the label in the API 33 emulator. Six release tests, lint (four warnings, no errors), release walkthrough, signing verification, DEX comparison and embedded R8 mapping check passed. No native libraries. Clean npm install, typecheck, 67 tests and web production build passed. The Android package is local. No Google upload or website release in this step. Confirm deployment and rollout scope before proceeding. Review copy is in [the release checklist](phase-two-finder.md).
