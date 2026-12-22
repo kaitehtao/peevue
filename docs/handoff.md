@@ -8,6 +8,22 @@ For a new checkout, run `git clone https://github.com/kaitehtao/peevue.git`. For
 
 Before switching computers, push the intended commits and confirm the remote branch matches the local commit. Keep unfinished changes off main. Use the latest branch history and Actions results to check what has actually shipped.
 
+## December 22, 2026 · PEEVUE 1.5 release
+
+GitHub main reached b28e765. [Deployment 51087047241](https://github.com/kaitehtao/peevue/actions/runs/51087047241) succeeded. Both production domains served the new finder bundle, map link, privacy notice, three trip guides and sample venue page. Each feed returned 39 venues, 43 reviews, 161 photos, four form sections and the expected Maps configuration. No database migration was needed.
+
+- Node 22.16 clean install, typecheck, 76 tests, production build and isolated Swift multipart moderation checks passed. iOS 20 tests and simulator fallback and accessibility walkthroughs passed with three contrast near-misses on Place, Cleanliness and Facility. Android 9 tests passed and release lint reported 0 errors and 4 warnings. No physical handsets were available for this revision.
+- Apple confirmed upload of 1.5 (12) at 06:56 Pacific. Processing started. Do not repeat the upload. Check the existing 1.4 submission before adding 1.5 and preserve any pending review. Apple sign-in is required to confirm processing, add the existing three-tester PEEVUE Private Beta group with automatic notification and submit the US App Store version for automatic full release. Neither review submission is confirmed.
+- Google Play confirmed 8 (1.4) Available on Google Play, United States only, managed publishing off. The signed 9 (1.5) bundle is local at `outputs/android/1.5-9/PEEVUE.aab`. Signature matches Build 8, R8 mapping is embedded and no native libraries need symbols. Check for a draft after the Safari interruption, upload the bundle, verify the single change, 100% US rollout and managed publishing off before submitting. No Build 9 upload or review confirmed.
+
+### Prepared release notes
+
+**iPhone** — When there’s no reviewed match within five miles, you can search Apple Maps for nearby places. Unverified suggestions are shown separately. We also improved text readability, screen reader labels and the camera and photo library controls.
+
+**TestFlight** — Try I Need to Go! outside the reviewed area or narrow the filters. Tap the Apple Maps search, check the unverified label and close the results. Try large text, VoiceOver and the Camera and Library controls. Discard any test review.
+
+**Android** — When there’s no reviewed match within five miles, you can search Google Maps for nearby restrooms. Your filters and more distant reviewed matches stay available in PEEVUE. Check access before visiting unverified places.
+
 ## December 21, 2026 · Phase 3 follow-up on codex/phase-three-restrooms
 
 The [nearby fallback and accessibility improvements](phase-three-restrooms.md) are staged for the next release. No main push, app upload or replacement of the submitted builds. Publish the updated location disclosure with the web finder before distributing new binaries. Assign new store build numbers when packaging.
