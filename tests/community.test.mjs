@@ -396,3 +396,57 @@ test('route stops outside Las Vegas validate and persist without Vegas neighborh
  assert.equal(result.rows[0].latitude,stop.latitude);
  await assert.rejects(db.query("update venues set latitude=91 where address=$1",[stop.address]));
 });
+
+test("moderating a guest room preserves the member room at the same address", async () => {
+  const { roomSummary } = await import("../lib/room-details.ts");
+  const guest = crypto.randomUUID(), member = crypto.randomUUID();
+  const [removed, kept, upstairs] = Array.from({ length: 3 }, () => crypto.randomUUID() + ".jpg");
+  const property = { ...venue, name: "Test plaza", address: "728 Example Ave, Las Vegas, NV" };
+  const visible = async () => (await db.query(
+    "select * from community_reviews where id in ($1,$2) and status='approved' order by user_id nulls first",
+    [guest, member],
+  )).rows;
+  const decide = async (rid, status, keys, location) => asRole(
+    "service_role", "select moderate_review($1,$2,$3,$4,'Checked',$5,$6,null,$7)",
+    [rid, actor, (await current(rid)).updated_at, status, keys, JSON.stringify(property),
+      JSON.stringify({ location, gender: "Unisex" })],
+  );
+  for (const rid of [guest, member]) {
+    const lobby = rid === guest;
+    const facts = {
+      Days: "Every day", "Time zone": "America/Los_Angeles",
+      "Opens (HH:mm)": lobby ? "06:00" : "10:00", "Closes (HH:mm)": "19:00",
+      Entry: lobby ? "Public" : "Customers only",
+    };
+    const groups = lobby ? { [removed]: "Entrance", [kept]: "Sinks" } : { [upstairs]: "Stalls" };
+    await insert(rid);
+    await db.query(
+      "update community_reviews set user_id=$1, proposed_venue=$2, photo_keys=$3, room_details=$4 where id=$5",
+      [lobby ? null : reviewer, JSON.stringify(property), Object.keys(groups), JSON.stringify({ facts, groups }), rid],
+    );
+  }
+  assert.equal((await visible()).length, 0);
+  await decide(guest, "approved", [removed, kept], "Lobby");
+  assert.deepEqual((await visible()).map(r => r.id), [guest]);
+  await decide(member, "approved", [upstairs], "Second floor");
+  const [a, b] = await visible();
+  assert.ok(a.venue_id && a.bathroom_id && b.bathroom_id);
+  assert.equal(a.venue_id, b.venue_id);
+  assert.notEqual(a.bathroom_id, b.bathroom_id);
+  assert.equal(roomSummary([a]).facts["Opens (HH:mm)"], "06:00");
+  assert.equal(roomSummary([b]).facts["Opens (HH:mm)"], "10:00");
+  await decide(guest, "approved", [kept], "Ground floor");
+  const [edited, other] = await visible();
+  assert.equal(edited.bathroom_id, a.bathroom_id);
+  for (const [room, location] of [[edited, "Ground floor"], [other, "Second floor"]]) {
+    const result = await db.query("select location from bathrooms where id=$1", [room.bathroom_id]);
+    assert.equal(result.rows[0].location, location);
+  }
+  assert.equal(roomSummary([edited]).facts.Entry, "Public");
+  assert.deepEqual(roomSummary([edited]).gallery, [{ label: "Sinks", photos: ["/api/photos/" + kept] }]);
+  assert.deepEqual(other, b);
+  await decide(guest, "rejected", [], "Ground floor");
+  assert.deepEqual(await visible(), [b]);
+  assert.equal(roomSummary([b]).facts.Entry, "Customers only");
+  assert.deepEqual(b.photo_keys, [upstairs]);
+});
