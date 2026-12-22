@@ -1,6 +1,6 @@
 # Phase 3 restroom details
 
-The 1.4 candidates are iOS Build 11 and Android Build 8. Both use the website directory, review submission and moderation endpoints. Staged on `codex/phase-three-restrooms`. No release from this branch.
+The 1.4 candidates are iOS Build 11 and Android Build 8. Both use the website directory, review submission and moderation endpoints. The website and backend shipped from a4d4bd3. See [handoff](handoff.md) for current store status.
 
 ## How it works
 
