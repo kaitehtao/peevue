@@ -49,6 +49,23 @@ final class Locator: NSObject, ObservableObject, CLLocationManagerDelegate {
   }
 }
 
+struct ActionLabel: View {
+  let title: String
+  let icon: String
+
+  init(_ title: String, icon: String) {
+    self.title = title
+    self.icon = icon
+  }
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: icon).accessibilityHidden(true)
+      Text(title).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+}
+
 struct ContentView: View {
   @EnvironmentObject var account: Account
   @StateObject private var inbox = Inbox()
@@ -66,6 +83,8 @@ struct ContentView: View {
   @State private var mapMode = false
   @State private var receipt = false
   @State private var urgent = false
+  @State private var showSuggestions = false
+  @Environment(\.dynamicTypeSize) private var textSize
   @State private var needs = Set(UserDefaults.standard.stringArray(forKey:"finder.needs") ?? [])
   @AppStorage("finder.minimum") private var minimum = 0
   @AppStorage("finder.walk") private var walk = true
@@ -118,17 +137,18 @@ struct ContentView: View {
     let places = urgent ? top.compactMap { id in candidates.first { $0.id == id } } : candidates
     NavigationStack {
       VStack(spacing: 0) {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
           HStack {
             Image("Seat").resizable().scaledToFit().frame(width: 35, height: 42)
               .accessibilityHidden(true)
             Text("peevue.").font(.system(size: 34, weight: .black, design: .rounded)).tracking(-1.7)
+              .accessibilityLabel("Pee View").fixedSize()
             Spacer()
             Button {
               locator.locate()
             } label: {
               Label(locator.waiting ? "Finding…" : "Near me", systemImage: "location.fill")
-                .font(.subheadline.bold()).padding(.horizontal, 15).frame(height: 42)
+                .font(.subheadline.bold()).padding(.horizontal, 15).frame(minHeight: 44).fixedSize(horizontal: false, vertical: true)
                 .background(Color.lime, in: Capsule())
             }.disabled(locator.waiting)
             Button("Account", systemImage: "person.crop.circle") { settings = true }.labelStyle(
@@ -142,7 +162,8 @@ struct ContentView: View {
                 }
               }
           }
-          HStack {
+          let actions = textSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+          actions {
             Button {
               favorites = false
               mapMode = false
@@ -155,7 +176,8 @@ struct ContentView: View {
               Label("I Need to Go!", systemImage: "location.fill")
                 .font(.headline)
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 32)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.borderedProminent)
             .tint(Color.pine)
@@ -172,7 +194,7 @@ struct ContentView: View {
               }
               Button("Clear filters") { needs.removeAll(); minimum = 0; urgent = false }
               Link("Badges and city leaders",destination: API.site.appending(path:"account"))
-            } label: { Label("Filters (\(needs.count + (minimum > 0 ? 1 : 0)))", systemImage:"slider.horizontal.3") }
+            } label: { Label("Filters (\(needs.count + (minimum > 0 ? 1 : 0)))", systemImage:"slider.horizontal.3").fixedSize(horizontal: false, vertical: true) }
           }
           if !urgent {
             Menu {
@@ -180,7 +202,7 @@ struct ContentView: View {
               Link("I-15 South · Las Vegas to LA", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "south")]))
               Link("Las Vegas Valley", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "vegas")]))
             } label: {
-              Label("I-15 & Las Vegas guide ↗", systemImage: "car.fill")
+              Label("I-15 & Las Vegas guide", systemImage: "car.fill").fixedSize(horizontal: false, vertical: true)
             }
           }
           if urgent {
@@ -196,15 +218,17 @@ struct ContentView: View {
           }
           HStack {
             Image(systemName: "magnifyingglass")
-            TextField("Search places or neighborhoods", text: $query)
+            TextField("Search", text: $query)
+              .accessibilityHint("Enter a place or neighborhood")
+              .frame(minHeight: 44)
               .autocorrectionDisabled().submitLabel(.search)
             if !query.isEmpty {
               Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly)
             }
-          }.padding(14).background(.white, in: RoundedRectangle(cornerRadius: 16))
+          }.padding(.horizontal, 14).padding(.vertical, 4).background(.white, in: RoundedRectangle(cornerRadius: 16))
           HStack {
             Text(favorites ? "Saved" : locator.here == nil ? "Explore" : "Nearest").font(
-              .title2.bold())
+              .title2.bold()).fixedSize(horizontal: false, vertical: true)
             if feed != nil {
               Text("\(places.count)").font(.subheadline.bold()).foregroundStyle(
                 Color.pine.opacity(0.82))
@@ -222,13 +246,23 @@ struct ContentView: View {
               mapMode.toggle()
             } label: {
               Label(mapMode ? "List" : "Map", systemImage: mapMode ? "list.bullet" : "map").font(
-                .headline)
+                .headline).fixedSize()
             }
           }
         }.padding(.horizontal, 20).padding(.bottom, 12).padding(.top, 8)
         if let message = locator.message { Text(message).font(.footnote).padding(8) }
         if let error {
           Button("\(error) Retry") { Task { await refresh() } }.padding()
+        }
+        if urgent, !favorites, query.isEmpty, !locator.waiting, let here = locator.here,
+          NearbyFallback.needed(candidates.compactMap { activePlan.results[$0.id] == .unreachable ? nil : $0.position?.distance(from: here) }) {
+          VStack(spacing: 4) {
+            Text("No reviewed match within 5 miles").font(.subheadline.bold())
+            Button("Search unverified places in Apple Maps") { showSuggestions = true }
+              .font(.subheadline.bold()).buttonStyle(.bordered)
+            Text("Shares your location with Apple. Access and filters aren’t verified.")
+              .font(.caption).multilineTextAlignment(.center)
+          }.padding(.horizontal).padding(.vertical, 6)
         }
         if feed == nil {
           Spacer()
@@ -294,18 +328,19 @@ struct ContentView: View {
           }.refreshable { await refresh() }.scrollDismissesKeyboard(.immediately)
         }
         if feed?.contributionsEnabled == true {
-          HStack(spacing: 12) {
+          let postActions = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+          postActions {
             Button {
               compose(camera: true)
             } label: {
-              Label("Take a photo", systemImage: "camera.fill").font(.headline)
+              ActionLabel("Take a photo", icon: "camera.fill").font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 54).background(Color.pine, in: Capsule())
                 .foregroundStyle(.white)
             }
             Button {
               compose()
             } label: {
-              Label("Review", systemImage: "square.and.pencil").font(.headline).padding(
+              ActionLabel("Review", icon: "square.and.pencil").font(.headline).padding(
                 .horizontal, 18
               ).frame(minHeight: 54).background(Color.lime, in: Capsule())
             }
@@ -364,6 +399,9 @@ struct ContentView: View {
     }
     .task { await refresh() }
     .onChange(of: phase) { _, next in if next == .active && !composing { Task { await refresh() } }
+    }
+    .sheet(isPresented: $showSuggestions) {
+      if let here = locator.here { NearbySuggestions(origin: here, walking: walk) }
     }
     .sheet(isPresented: $settings) {
       MemberSettings {
@@ -433,13 +471,13 @@ struct VenueRow: View {
         RoundedRectangle(cornerRadius: 15))
       VStack(alignment: .leading, spacing: 6) {
         HStack {
-          Text(venue.area.uppercased()).font(.caption2.bold()).tracking(0.6).lineLimit(1)
+          Text(venue.area.uppercased()).font(.caption2.bold()).tracking(0.6).fixedSize(horizontal: false, vertical: true)
           Spacer()
           if let here, let pos = venue.position {
             Text("\(pos.distance(from:here)/1609.344,specifier:"%.1f") mi").font(.caption.bold())
           }
         }.foregroundStyle(Color.pine.opacity(0.82))
-        Text(venue.name).font(.system(.headline, design: .rounded, weight: .bold)).lineLimit(2)
+        Text(venue.name).font(.system(.headline, design: .rounded, weight: .bold)).fixedSize(horizontal: false, vertical: true)
         Text(venue.status.label).font(.caption.bold())
         Text(venue.access).font(.caption).foregroundStyle(Color.pine.opacity(0.82))
         HStack {

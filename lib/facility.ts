@@ -189,6 +189,12 @@ export function finderStatus(
   ] };
 }
 
+export function needsMapSearch(candidates: { miles: number }[], times?: (number | null)[]) {
+  return !candidates.some(({ miles }, i) =>
+    miles >= 0 && miles <= 5 && times?.[i] !== null
+  );
+}
+
 export function bestThree<T extends {miles:number; v:{score:number}}>(
   candidates: T[], seconds?: (number | null)[],
 ) {

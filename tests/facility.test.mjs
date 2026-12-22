@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { badge, flags, hours, isOpen, nearest } from "../lib/facility.ts";
+import { badge, flags, hours, isOpen, nearest, needsMapSearch } from "../lib/facility.ts";
 import { categorySchema } from "../lib/community.ts";
 
 const friday = {
@@ -104,4 +104,13 @@ test("rank reachable matches by route time, never fill unreachable slots",()=>{
   assert.deepEqual(rank([900,null,150,300,50]),[5,3,4]);
   assert.deepEqual(rank([null,null,null,null,null]),[]);
   for(const times of [undefined,[],[20,30,40,NaN,60]]) assert.deepEqual(rank(times),[1,2,3]);
+});
+
+test("nearby suggestions respect five miles and do not hide a later reachable match", () => {
+  assert.equal(needsMapSearch([]), true);
+  assert.equal(needsMapSearch([{miles: 5.01}]), true);
+  const results = [{miles: 0.5}, {miles: 5}, {miles: 8}];
+  assert.equal(needsMapSearch(results), false);
+  assert.equal(needsMapSearch(results, [null, 300, 100]), false);
+  assert.equal(needsMapSearch(results, [null, null, 100]), true);
 });

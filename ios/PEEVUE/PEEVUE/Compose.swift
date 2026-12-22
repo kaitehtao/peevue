@@ -150,8 +150,12 @@ struct Compose: View {
       .scrollContentBackground(.hidden).background(Color.paper)
       .navigationTitle("New review").navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { discard = true }.disabled(sending)
+        ToolbarItem(placement: .topBarLeading) {
+          Button { discard = true } label: {
+            Image(systemName: "xmark").font(.headline.bold())
+              .foregroundStyle(Color.pine).frame(width: 44, height: 44)
+              .background(.white, in: Circle())
+          }.accessibilityLabel("Cancel").buttonStyle(.plain).disabled(sending)
         }
       }
       .interactiveDismissDisabled()
@@ -273,20 +277,8 @@ struct Compose: View {
         TextField("Caption for photo "+String(i+1),text:$draft.captions[i])
       }
       if draft.photos.count < 5 {
-        HStack {
-          Button {
-            Task { await takePhoto() }
-          } label: {
-            Label("Camera", systemImage: "camera.fill")
-          }
-          Spacer()
-          if busy { ProgressView() }
-          PhotosPicker(
-            selection: $selection, maxSelectionCount: 5 - draft.photos.count, matching: .images
-          ) {
-            Label("Library", systemImage: "photo.on.rectangle")
-          }
-        }.buttonStyle(.borderless).disabled(busy)
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
+        layout { photoActions }.buttonStyle(.borderless).disabled(busy)
           .onChange(of: selection) { _, items in
             if !items.isEmpty {
               busy = true
@@ -295,11 +287,25 @@ struct Compose: View {
           }
       }
     } header: {
-      Text("Photos · \(draft.photos.count) of 5")
+      Text("Photos · \(draft.photos.count) of 5").foregroundStyle(Color.pine)
     } footer: {
       Text(
         "If no place is selected, taking a photo uses Apple Maps to find nearby facilities. Only photograph empty restrooms where allowed. Check mirrors and reflections. Don’t include people or personal information."
-      )
+      ).foregroundStyle(Color.pine)
+    }
+  }
+  @Environment(\.dynamicTypeSize) private var textSize
+  @ViewBuilder private var photoActions: some View {
+    Button {
+      Task { await takePhoto() }
+    } label: {
+      ActionLabel("Camera", icon: "camera.fill").frame(minHeight: 44)
+    }
+    if busy { ProgressView() }
+    PhotosPicker(
+      selection: $selection, maxSelectionCount: 5 - draft.photos.count, matching: .images
+    ) {
+      ActionLabel("Library", icon: "photo.on.rectangle").frame(minHeight: 44)
     }
   }
   @ViewBuilder private var nearby: some View {
@@ -333,7 +339,7 @@ struct Compose: View {
         Button {
           lookup.start(venues)
         } label: {
-          Label("Find nearby facilities", systemImage: "location")
+          ActionLabel("Find nearby facilities", icon: "location").frame(minHeight: 44)
         }
       }
     }

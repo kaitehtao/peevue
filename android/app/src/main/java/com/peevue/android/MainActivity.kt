@@ -500,14 +500,20 @@ fun Explore(store: Store, select: (String) -> Unit) {
                 venues.size
         )
         Spacer(Modifier.height(10.dp))
-        if (venues.isEmpty() && !store.loading)
-            Hint(
-                if (favorites) "Save a place with the heart on its detail page."
-                else "No matching places. Try another search."
-            )
-        else if (map) MapPanel(venues, store, select)
-        else
+        val suggest = urgent && pos != null && !favorites && query.isBlank() && !store.loading &&
+            needsMapSearch(matches.firstOrNull()?.let { meters(it) })
+        if (map && venues.isNotEmpty()) {
+            if (suggest) NearbySearch(ctx)
+            MapPanel(venues, store, select)
+        } else
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (suggest) item { NearbySearch(ctx) }
+                if (venues.isEmpty() && !store.loading && !suggest) item {
+                    Hint(
+                        if (favorites) "Save a place with the heart on its detail page."
+                        else "No matching places. Try another search."
+                    )
+                }
                 items(venues, key = { it.s("id") }) { v ->
                     val photo =
                         store.visible(v.s("id")).firstNotNullOfOrNull {
@@ -566,6 +572,20 @@ fun Explore(store: Store, select: (String) -> Unit) {
             }
     }
 }
+
+@Composable
+private fun NearbySearch(ctx: Context) {
+    Column {
+        Text("No reviewed match within 5 miles", fontWeight = FontWeight.Bold)
+        Hint("Unverified suggestions use Google Maps location settings. Check access, hours and your requirements.")
+        TextButton({ ctx.open("https://www.google.com/maps/search/?api=1&query=public+restrooms+near+me") }) {
+            Text("Search for restrooms in Google Maps ↗")
+        }
+    }
+}
+
+internal fun needsMapSearch(nearestMeters: Float?): Boolean =
+    nearestMeters == null || nearestMeters !in 0f..8046.72f
 
 internal fun JSONObject.matchingRoom(needs:Set<String>, minimum:Int, urgent:Boolean) =
     rows("bathrooms").firstOrNull { room ->

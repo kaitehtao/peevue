@@ -8,6 +8,14 @@ For a new checkout, run `git clone https://github.com/kaitehtao/peevue.git`. For
 
 Before switching computers, push the intended commits and confirm the remote branch matches the local commit. Keep unfinished changes off main. Use the latest branch history and Actions results to check what has actually shipped.
 
+## December 21, 2026 · Phase 3 follow-up on codex/phase-three-restrooms
+
+The [nearby fallback and accessibility improvements](phase-three-restrooms.md) are staged for the next release. No main push, app upload or replacement of the submitted builds. Publish the updated location disclosure with the web finder before distributing new binaries. Assign new store build numbers when packaging.
+
+- Five miles is the fallback threshold. The iPhone searches Apple Maps only after a tap. Web and Android offer a coordinate-free Google Maps search. Neither path publishes suggestions or promises that requirements are met.
+- Node 22.16 clean install, typecheck, all 76 tests and web build passed. Android release unit tests passed (9), debug APK assembled and release lint reported zero errors and four existing warnings. All 20 iOS unit tests passed. A local simulator probe used a simulated San Francisco point, opened unverified suggestions, found a directions action and closed the sheet successfully.
+- The iPhone 15 Pro Max simulator audit of Explore and New Review no longer reported text clipping, a non-readable wordmark or a failed Cancel contrast check. Three unnamed New Review elements still returned contrast near-misses. Inspect them on hardware with large type, VoiceOver and light backgrounds. The previous physical phone was unavailable for this revision. Simulator probes are local to the build Mac. Earlier release findings below describe the original 1.4 binaries.
+
 ## December 21, 2026 · Phase 3 release
 
 The [1.4 release checklist](phase-three-restrooms.md) tracks remaining checks. GitHub main advanced to a4d4bd3 from 62a06b5. [Deployment 50957500444](https://github.com/kaitehtao/peevue/actions/runs/50957500444) succeeded. Applied the additive room_details migration through the correct production Supabase dashboard before deployment. Both domains returned 39 venues, 43 approved reviews, 161 photos, the four room form sections and the matching domain-restricted Maps configuration. All 39 permanent venue pages on each host, all 161 public photo links on the apex host and five sampled photos on www returned HTTP 200 with the expected content types. No live test submission was made.

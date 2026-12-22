@@ -2,6 +2,14 @@
 
 The 1.4 candidates are iOS Build 11 and Android Build 8. Both use the website directory, review submission and moderation endpoints. The website and backend shipped from a4d4bd3. See [handoff](handoff.md) for current store status.
 
+## Staged follow-up for areas with few reviews
+
+Use I Need to Go! with a location fix. A five-mile straight-line radius controls when the finder offers a map search. More distant reviewed results stay visible. A place that fails the selected requirements cannot suppress the offer. Where route data is available, unreachable results do not count as nearby matches.
+
+- On iPhone, tap the search button to send the current origin to Apple Maps. A separate sheet lists up to five nearby places, their distances and a directions action for the chosen travel mode. These places have no verified restroom access or filter match. Closing the sheet returns to the original results.
+- Web and Android open a general public restroom search in Google Maps. The link carries no starting coordinates, filter values or account details. Google Maps uses its own location settings. Search results do not become PEEVUE records.
+- Recheck at five miles and just beyond, with a filter that excludes an otherwise suitable nearby result, with location denied and with no network. Check large text on Explore and New Review. The close control should announce Cancel and still offer to discard or save. Verify VoiceOver on hardware and TalkBack on Android.
+
 ## How it works
 
 1. Select the property and a specific restroom, or describe another one at the same address. A guest or member can submit a cleanliness rating. Additional ratings, hours and observations are optional. Use the room selector to see separate reviews, cleaning reports and galleries.

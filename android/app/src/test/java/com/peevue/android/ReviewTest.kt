@@ -6,6 +6,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReviewTest {
+    @Test fun mapSearchWhenNoReviewedStopWithinFiveMiles() {
+        assertTrue(needsMapSearch(null))
+        assertTrue(needsMapSearch(8047f))
+        assertFalse(needsMapSearch(8046.72f))
+        assertFalse(needsMapSearch(0f))
+    }
+
     @Test fun onlyOneRoomCanSatisfyAllFilters() {
         val a=json("features" to JSONArray(listOf("Accessible")), "score" to 4, "id" to "east")
         val b=json("features" to JSONArray(listOf("Family")), "score" to 5, "closed" to true)

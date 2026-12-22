@@ -71,3 +71,79 @@ struct FinderLink: View {
     }
   }
 }
+
+enum NearbyFallback {
+  static let radius: CLLocationDistance = 5 * 1609.344
+
+  static func needed(_ distances: [CLLocationDistance]) -> Bool {
+    !distances.contains { $0 >= 0 && $0 <= radius }
+  }
+}
+
+// Only presented after an explicit tap. Map results never enter the review feed.
+struct NearbySuggestions: View {
+  let origin: CLLocation
+  let walking: Bool
+  @Environment(\.dismiss) private var dismiss
+  @State private var items: [MKMapItem] = []
+  @State private var loading = true
+  @State private var failed = false
+  @State private var requestID = 0
+
+  var body: some View {
+    NavigationStack {
+      List {
+        Section {
+          Text("These Apple Maps suggestions are unverified. Check restroom access, hours and your requirements before going.")
+          if loading {
+            ProgressView("Searching nearby…")
+          } else if items.isEmpty {
+            Text(failed ? "Couldn’t reach Apple Maps." : "No nearby suggestions found.")
+            Button("Try again") { requestID += 1 }
+          }
+        }
+        ForEach(items.indices, id: \.self) { index in
+          let item = items[index]
+          VStack(alignment: .leading, spacing: 6) {
+            Text(item.name ?? "Nearby place").font(.headline)
+            if let address = item.placemark.title { Text(address).font(.subheadline) }
+            if let pin = item.placemark.location {
+              Text("\(pin.distance(from: origin) / 1609.344, specifier: "%.1f") mi straight line")
+            }
+            Button(walking ? "Walking directions" : "Driving directions") {
+              item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey:
+                walking ? MKLaunchOptionsDirectionsModeWalking : MKLaunchOptionsDirectionsModeDriving])
+            }.accessibilityHint("Open Apple Maps for " + (item.name ?? "this place"))
+          }
+        }
+      }
+      .navigationTitle("Unverified places")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar { Button("Done") { dismiss() } }
+      .task(id: requestID) {
+        loading = true
+        failed = false
+        let request = MKLocalPointsOfInterestRequest(center: origin.coordinate, radius: NearbyFallback.radius)
+        request.pointOfInterestFilter = .init(including: [
+          .restroom, .park, .library, .gasStation, .cafe, .store, .restaurant,
+          .hotel, .museum, .hospital, .publicTransport
+        ])
+        let search = MKLocalSearch(request: request)
+        do {
+          let result = try await search.start()
+          guard !Task.isCancelled else { return }
+          let sorted = result.mapItems.compactMap { item -> (MKMapItem, Double)? in
+            guard let point = item.placemark.location, item.name != nil else { return nil }
+            let distance = point.distance(from: origin)
+            return distance <= NearbyFallback.radius ? (item, distance) : nil
+          }.sorted { $0.1 < $1.1 }
+          items = sorted.prefix(5).map { $0.0 }
+        } catch {
+          guard !Task.isCancelled else { return }
+          failed = true
+        }
+        loading = false
+      }
+    }
+  }
+}

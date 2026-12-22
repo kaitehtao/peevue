@@ -10,6 +10,7 @@ import {
   requirements,
   finderStatus,
   bestThree,
+  needsMapSearch,
 } from "@/lib/facility";
 import type { Venue } from "@/lib/community";
 export function Finder({
@@ -232,6 +233,14 @@ export function Finder({
           !choices.length &&
           "No matching restrooms. Adjust your requirements or search below."}
       </div>
+      {point && !busy && needsMapSearch(candidates, routed) && (
+        <aside className="roomInfo" aria-label="Unverified alternatives">
+          <strong>No reviewed match within 5 miles</strong>
+          <p>Google Maps uses its own location settings. Suggestions are unverified. Check access, hours and your requirements before going.</p>
+          <a className="secondary" href="https://www.google.com/maps/search/?api=1&query=public+restrooms+near+me"
+            target="_blank" rel="noreferrer">Search for restrooms in Google Maps ↗</a>
+        </aside>
+      )}
       {point && token && candidates.length > 0 && (
         <div className="roomInfo">
           <p>

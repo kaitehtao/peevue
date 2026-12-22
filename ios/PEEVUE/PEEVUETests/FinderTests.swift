@@ -3,6 +3,12 @@ import Foundation
 @testable import PEEVUE
 
 struct FinderTests {
+  @Test func nearbyFallbackKeepsReviewedMatchesFirst() {
+    #expect(NearbyFallback.needed([]))
+    #expect(NearbyFallback.needed([9000, .infinity]))
+    #expect(!NearbyFallback.needed([9000, 5 * 1609.344]))
+    #expect(!NearbyFallback.needed([0]))
+  }
   @Test func noMixingRoomFeatures() throws {
     let data = #"{"id":"v","name":"Park","address":"Park","area":"LA","access":"Public access","type":"Park","score":5,"count":2,"photos":[],"bathrooms":[{"id":"a","location":"East","gender":"Family","features":["Family"],"score":5,"closed":true},{"id":"b","location":"West","gender":"Unisex","features":["Accessible"],"score":3}]}"#
     let venue = try JSONDecoder().decode(Venue.self, from: Data(data.utf8))
