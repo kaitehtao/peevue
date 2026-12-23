@@ -14,7 +14,13 @@ Version 1.6 moves the map, search, directions and saved places to the front and 
 
 Node 22.16 npm ci, typecheck, 76 web tests and production build passed. Desktop and mobile-width browser checks used a synthetic venue and guest config without submitting. Android Build 10 passed 9 unit tests and two emulator tests. Release lint initially reported four warnings and no errors. iOS Build 13 passed 20 tests and the iPhone 17 simulator guest walkthrough. No physical device tests for this build.
 
-Apple confirmed the 1.6 (13) upload and processing. Do not upload again. App Store 1.5 (12) and Google production 9 (1.5) were still pending review. Confirm queue replacement authorization before withdrawing either. Check the Android signing result, store receipts and production deployment separately.
+Main reached e7e30b7. [Deployment 51231815767](https://github.com/kaitehtao/peevue/actions/runs/51231815767) passed including Cloudflare deployment. Both domains returned the new map layout and 39 facilities, 43 reviews, 161 photos and four form sections. Desktop and phone-width Chrome each rendered 39 cards and 39 pins and opened a detail view on www.peevue.com.
+
+Apple confirmed upload of 1.6 (13). Do not repeat it. Check processing in TestFlight. App Store 1.5 (12) was waiting for review, with 1.4 ready for distribution. Google Play showed production 9 (1.5) in review with managed publishing off. Confirm queue replacement permission before withdrawing either. Android Build 10 signing requested macOS Keychain access. Check for a signed bundle at `outputs/android/1.6-10/PEEVUE.aab`, verify its signer against Build 9 and run the diagnostic check before upload. Neither new production review was submitted at this checkpoint. Retain US availability and full automatic release after approval.
+
+**Proposed store notes** — Explore reviewed restrooms on the map, save places and start directions from a location card. Tap I Need to Go! for nearby matches. Guest reviews now take three steps. Add photos if you like, confirm the place and restroom, then rate cleanliness.
+
+**Review walkthrough** — Explore and Saved are available to guests. Tap Review, continue without photos, select a property and restroom, then check the rating screen. Back and cancel allow testing without publishing. Sign in under Profile using the existing review account for member features. Account and message access remain in Profile.
 
 ## December 22, 2026 · PEEVUE 1.5 release
 
