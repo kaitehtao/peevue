@@ -87,7 +87,7 @@ export function Finder({
     say("");
     if (!navigator.geolocation)
       return say(
-        "Location is unavailable. Search for a facility or address below.",
+        "Location is unavailable. Search for a facility or address.",
       );
     wait(true);
     void refresh().catch(() =>
@@ -105,7 +105,7 @@ export function Finder({
       },
       () => {
         wait(false);
-        say("Allow location or use the facility search below.");
+        say("Allow location or use the facility search.");
       },
       { timeout: 12000, enableHighAccuracy: true, maximumAge: 20000 },
     );
@@ -164,9 +164,7 @@ export function Finder({
           <Navigation size={21} />
           {busy ? "Locating…" : "I Need to Go!"}
         </button>
-        <span>
-          Up to 3 matches · Location stays here unless you opt into route times
-        </span>
+        {point && <button className="filter" onClick={()=>{set(undefined);compare("");result(undefined);say("")}}>Close nearby results</button>}
       </div>
       <details>
         <summary>
@@ -215,7 +213,7 @@ export function Finder({
           Reset requirements
         </button>
         <p>
-          Filters are saved on this device. Unknown details cannot satisfy a
+          Your location stays here unless you opt into route times. Filters are saved on this device. Unknown details cannot satisfy a
           requirement. Each match must meet your requirements in one restroom.
           Hours and amenities are reported by visitors.
         </p>
@@ -231,7 +229,7 @@ export function Finder({
         )}
         {point &&
           !choices.length &&
-          "No matching restrooms. Adjust your requirements or search below."}
+          "No matching restrooms. Adjust your requirements or search by address."}
       </div>
       {point && !busy && needsMapSearch(candidates, routed) && (
         <aside className="roomInfo" aria-label="Unverified alternatives">

@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Configuration.getInstance().apply {
-            userAgentValue = "PEEVUE Android/1.0 (https://peevue.com)"
+            userAgentValue = "PEEVUE Android/1.6 (https://peevue.com)"
             osmdroidBasePath = java.io.File(cacheDir, "maps")
             osmdroidTileCache = java.io.File(osmdroidBasePath, "tiles")
         }
@@ -67,7 +68,7 @@ class MainActivity : ComponentActivity() {
                         surface = Color.White,
                         onSurface = Pine,
                         onBackground = Pine,
-                        primaryContainer = Lime,
+                        primaryContainer = Lime, secondaryContainer = Lime, onSecondaryContainer = Pine,
                     )
             ) {
                 App(viewModel())
@@ -271,6 +272,8 @@ fun App(store: Store) {
               }) { Text("Save for later") }
             } },
         )
+    var favorites by rememberSaveable { mutableStateOf(false) }
+    var tabChange by remember { mutableIntStateOf(0) }
     Scaffold(
         modifier = Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snack) },
@@ -289,20 +292,20 @@ fun App(store: Store) {
                             fontWeight = FontWeight.Black,
                         )
                         Spacer(Modifier.weight(1f))
-                        BadgedBox(
-                            badge = {
-                                if (store.unread.isNotEmpty())
-                                    Badge { Text(store.unread.size.toString()) }
-                            }
-                        ) {
-                            IconButton({ route = "Account" }) {
-                                Icon(
-                                    Icons.Default.AccountCircle,
-                                    "Account and messages",
-                                    Modifier.size(31.dp),
-                                )
-                            }
-                        }
+            var guide by remember { mutableStateOf(false) }
+            Box {
+                TextButton({ guide = true }) { Text("Trip guides ▾") }
+                DropdownMenu(expanded = guide, onDismissRequest = { guide = false }) {
+                    listOf("north" to "I-15 North · LA to Las Vegas",
+                        "south" to "I-15 South · Las Vegas to LA",
+                        "vegas" to "Las Vegas Valley").forEach { (route, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            guide = false
+                            draftContext.open("$SITE/?trip=$route")
+                        })
+                    }
+                }
+            }
                     } else {
                         IconButton({ back() }) { Icon(Icons.Default.ArrowBack, "Back") }
                         Heading(route)
@@ -312,30 +315,26 @@ fun App(store: Store) {
             }
         },
         bottomBar = {
-            if (route == "Explore" && store.feed.optBoolean("contributionsEnabled")) {
-                Row(
-                    Modifier.navigationBarsPadding().fillMaxWidth().padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Button({ compose(null, true) }, Modifier.weight(1.5f).heightIn(min = 50.dp)) {
-                        Text("Take a photo", fontWeight = FontWeight.Bold)
+            if (route == "Explore") NavigationBar(containerColor = Color.White) {
+                NavigationBarItem(!favorites, { favorites=false; tabChange++ },
+                    icon={Icon(Icons.Default.LocationOn,null)}, label={ Text("Explore") })
+                NavigationBarItem(favorites, { favorites=true; tabChange++ },
+                    icon={Icon(Icons.Default.Favorite,null)}, label={ Text("Saved") })
+                if(store.feed.optBoolean("contributionsEnabled"))
+                    NavigationBarItem(false, { compose(null,false) },
+                        icon={Icon(Icons.Default.AddCircle,null)}, label={ Text("Review") })
+                NavigationBarItem(false, { route="Account" }, icon={
+                    BadgedBox(badge={if(store.unread.isNotEmpty()) Badge {Text(store.unread.size.toString())}}) {
+                        Icon(Icons.Default.AccountCircle,"Account and messages")
                     }
-                    Button(
-                        { compose(null, false) },
-                        Modifier.weight(1f).heightIn(min = 50.dp),
-                        colors =
-                            ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Pine),
-                    ) {
-                        Text("Review", fontWeight = FontWeight.Bold)
-                    }
-                }
+                }, label={Text("Profile")})
             }
         },
     ) { insets ->
         Box(Modifier.padding(insets).fillMaxSize()) {
             when (route) {
                 "Explore" ->
-                    Explore(store) {
+                    Explore(store,favorites,tabChange,{favorites=false}) {
                         id = it
                         route = "Place"
                     }
@@ -368,10 +367,9 @@ fun App(store: Store) {
 }
 
 @Composable
-fun Explore(store: Store, select: (String) -> Unit) {
+fun Explore(store: Store, favorites:Boolean, tabChange:Int, resetSaved:()->Unit, select: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var favorites by rememberSaveable { mutableStateOf(false) }
-    var map by rememberSaveable { mutableStateOf(false) }
+    var map by rememberSaveable { mutableStateOf(!favorites) }
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("finder", Context.MODE_PRIVATE) }
     var needs by remember { mutableStateOf(prefs.getStringSet("needs", null)?.toSet().orEmpty()) }
@@ -417,22 +415,33 @@ fun Explore(store: Store, select: (String) -> Unit) {
             else {
                 store.position = fix
                 urgent = true
-                favorites = false
+                resetSaved()
                 query = ""
                 map = false
                 store.reload()
             }
         }
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Button(
-                onClick = { urgent = false; store.position = null; find() },
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Pine, contentColor = Color.White),
-            ) {
-                Text("I Need to Go!", fontWeight = FontWeight.Bold)
+        LaunchedEffect(tabChange) {
+            if(tabChange>0){urgent=false;map=!favorites;query=""}
+        }
+        if(!urgent) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                OutlinedTextField(query,{query=it},Modifier.weight(1f),singleLine=true,
+                    shape=RoundedCornerShape(24.dp),placeholder={Text("Search places")},
+                    leadingIcon={Icon(Icons.Default.Search,null)},
+                    trailingIcon={IconButton({filters=true}){Icon(Icons.Default.Settings,"Filters")}})
+                IconButton({map=!map}){Text(if(map)"List" else "Map")}
             }
-            TextButton({filters=true}) { Text("Filters (" + (needs.size + if(minimum>0) 1 else 0) + ")") }
-            if(urgent) TextButton({urgent=false}) {Text("Exit")}
+            Spacer(Modifier.height(8.dp))
+            Button({store.position=null;find()}, Modifier.fillMaxWidth().heightIn(min=52.dp),
+                colors=ButtonDefaults.buttonColors(containerColor=Pine,contentColor=Color.White)){
+                Icon(Icons.Default.LocationOn,null,tint=Lime)
+                Text("I Need to Go!",fontSize=19.sp,fontWeight=FontWeight.Bold)
+            }
+        } else Row(verticalAlignment=Alignment.CenterVertically){
+            Text("Closest matches",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+            TextButton({filters=true}){Text("Filters")}
+            IconButton({urgent=false;map=true}) {Icon(Icons.Default.Close,"Exit")}
         }
         if (urgent) {
             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -449,22 +458,7 @@ fun Explore(store: Store, select: (String) -> Unit) {
                 Hint("The browser asks separately for location. Choose whether to share it with Apple Maps.")
             }
         }
-        if (!urgent) {
-            var guide by remember { mutableStateOf(false) }
-            Box {
-                TextButton({ guide = true }) { Text("I-15 & Las Vegas guide ↗") }
-                DropdownMenu(expanded = guide, onDismissRequest = { guide = false }) {
-                    listOf("north" to "I-15 North · LA to Las Vegas",
-                        "south" to "I-15 South · Las Vegas to LA",
-                        "vegas" to "Las Vegas Valley").forEach { (route, label) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = {
-                            guide = false
-                            ctx.open("$SITE/?trip=$route")
-                        })
-                    }
-                }
-            }
-        }
+
         if(filters) AlertDialog(onDismissRequest={filters=false},title={Text("Restroom requirements")},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 listOf("Open now","Public access","Free","No purchase","Accessible","Changing table","Family","All-gender","No code").forEach { need ->
@@ -477,28 +471,13 @@ fun Explore(store: Store, select: (String) -> Unit) {
                 TextButton({ctx.open("$SITE/account")}) {Text("Badges and city leaders")}
             }
         },confirmButton={TextButton({filters=false}){Text("Apply")}},dismissButton={TextButton({needs=emptySet();minimum=0;urgent=false}){Text("Reset")}})
-        Field("Search places or neighborhoods", query) { query = it }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterChip(
-                pos != null,
-                { if (pos == null) locate() else {store.position = null; urgent=false} },
-                { Text("Near me") },
-            )
-            FilterChip(favorites, { favorites = !favorites }, { Text("Saved") })
-            FilterChip(map, { map = !map }, { Text(if (map) "List" else "Map") })
-            IconButton({ store.reload() }) { Icon(Icons.Default.Refresh, "Refresh") }
+        if(!map && !urgent) Row(verticalAlignment=Alignment.CenterVertically){
+            Text(if(favorites)"Saved" else "Explore",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+            TextButton({ if(pos==null) locate() else store.position=null }){Text(if(pos==null)"Near me" else "Clear location")}
+            IconButton({store.reload()}){Icon(Icons.Default.Refresh,"Refresh")}
         }
         if (store.loadFailed)
             TextButton({ store.reload() }) { Text("Couldn’t refresh. Tap to retry.") }
-        Heading(
-            (if (favorites) "Saved" else if (pos != null) "Nearest" else "Explore") +
-                "  ·  " +
-                venues.size
-        )
         Spacer(Modifier.height(10.dp))
         val suggest = urgent && pos != null && !favorites && query.isBlank() && !store.loading &&
             needsMapSearch(matches.firstOrNull()?.let { meters(it) })
@@ -651,9 +630,9 @@ fun MapPanel(venues: List<JSONObject>, store: Store, select: (String) -> Unit) {
                         paint.color = color.toColorInt()
                         canvas.drawCircle(48f,48f,42f,paint)
                         paint.color = android.graphics.Color.WHITE
-                        paint.textSize = 60f
+                        paint.textSize = 33f
                         paint.textAlign = android.graphics.Paint.Align.CENTER
-                        canvas.drawText(symbol,48f,68f,paint)
+                        canvas.drawText(if(symbol=="×" || symbol=="!") symbol else "%.1f".format(v.optDouble("score")),48f,60f,paint)
                         icon = bitmap.toDrawable(resources)
                         setAnchor(0.5f,0.5f)
                         setOnMarkerClickListener { _, _ ->
@@ -678,21 +657,24 @@ fun MapPanel(venues: List<JSONObject>, store: Store, select: (String) -> Unit) {
         }
     }
     Column {
-        Hint("✓ Available today   ! Check access   × Unavailable   ? Unknown")
-        AndroidView({ view }, Modifier.weight(1f).fillMaxWidth())
-        located.find { it.s("id")==preview }?.let { v ->
-            Row(Modifier.fillMaxWidth().clickable { select(preview) }.padding(6.dp), verticalAlignment=Alignment.CenterVertically) {
-                val cover = store.visible(preview).firstNotNullOfOrNull { it.strings("photos").firstOrNull() }
-                Picture(cover ?: R.drawable.seat,v.s("name"),Modifier.size(60.dp))
-                Column(Modifier.weight(1f).padding(start=8.dp)){
-                    Text(v.s("name")+" ↗",fontWeight=FontWeight.Bold)
-                    Hint(v.finderLabel()+" · "+v.s("access"))
-                }
-                TextButton({preview=""}){Text("Close")}
-            }
+        AndroidView({ view }, Modifier.weight(1f).fillMaxWidth().clipToBounds())
+        TextButton({ctx.open("https://www.openstreetmap.org/copyright")},Modifier.height(34.dp)){
+            Text("© OpenStreetMap contributors",fontSize=11.sp)
         }
-        TextButton({ ctx.open("https://www.openstreetmap.org/copyright") }) {
-            Text("© OpenStreetMap contributors")
+        val v = located.find { it.s("id")==preview } ?: located.first()
+        val id = v.s("id")
+        Row(Modifier.fillMaxWidth().clickable { select(id) }.padding(6.dp),verticalAlignment=Alignment.CenterVertically){
+            val cover=store.visible(id).firstNotNullOfOrNull { it.strings("photos").firstOrNull() }
+            Picture(cover ?: R.drawable.seat,v.s("name"),Modifier.size(66.dp).clip(RoundedCornerShape(12.dp)))
+            Column(Modifier.weight(1f).padding(start=10.dp)){
+                Text(v.s("name")+"  ★ %.1f".format(v.optDouble("score")),fontWeight=FontWeight.Bold,maxLines=2)
+                Text(v.finderLabel()+" · "+v.s("access"),fontSize=13.sp,maxLines=2)
+            }
+            IconButton({store.toggle(id)}){Icon(Icons.Default.Favorite,"Save place",tint=if(id in store.saved) Pine else Color.Gray)}
+        }
+        Button({ctx.open("https://www.google.com/maps/dir/?api=1&destination="+v.s("latitude")+","+v.s("longitude"))},
+            Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Lime,contentColor=Pine)){
+            Text("Get directions",fontWeight=FontWeight.Bold)
         }
     }
 }

@@ -7,7 +7,7 @@ final class PEEVUEUITests: XCTestCase {
     app.launch()
     let review = app.buttons["Review"]
     XCTAssertTrue(review.waitForExistence(timeout: 30))
-    XCTAssertTrue(app.buttons["Take a photo"].exists)
+    XCTAssertTrue(app.buttons["Profile"].exists)
     func capture(_ name: String) {
       let shot = XCTAttachment(screenshot: app.screenshot())
       shot.name = name
@@ -16,7 +16,6 @@ final class PEEVUEUITests: XCTestCase {
     }
     sleep(3)
     capture("Explore")
-    app.buttons["Map"].tap()
     XCTAssertTrue(app.buttons["List"].waitForExistence(timeout: 5))
     sleep(3)
     capture("Map")
@@ -35,13 +34,17 @@ final class PEEVUEUITests: XCTestCase {
       }
       app.navigationBars.buttons.element(boundBy: 0).tap()
     }
-    app.buttons["Favorites"].tap()
-    XCTAssertTrue(app.buttons["Show all"].waitForExistence(timeout: 5))
-    app.buttons["Show all"].tap()
+    app.buttons["Saved"].tap()
+    XCTAssertTrue(app.buttons["Explore"].waitForExistence(timeout: 5))
+    app.buttons["Explore"].tap()
     review.tap()
     XCTAssertTrue(app.navigationBars["New review"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Camera"].exists)
-    XCTAssertTrue(app.buttons["Find nearby facilities"].exists)
+    app.buttons["Continue to place"].tap()
+    XCTAssertTrue(app.buttons["Find nearby facilities"].waitForExistence(timeout: 5))
+    for _ in 0..<5 { if app.buttons["Confirm location"].isHittable { break }; app.swipeUp() }
+    app.buttons["Confirm location"].tap()
+    XCTAssertTrue(app.staticTexts["Step 3 of 3"].waitForExistence(timeout: 5))
     let snapshot = XCTAttachment(screenshot: app.screenshot())
     snapshot.name = "Review form"
     snapshot.lifetime = .keepAlways

@@ -8,6 +8,14 @@ For a new checkout, run `git clone https://github.com/kaitehtao/peevue.git`. For
 
 Before switching computers, push the intended commits and confirm the remote branch matches the local commit. Keep unfinished changes off main. Use the latest branch history and Actions results to check what has actually shipped.
 
+## December 22, 2026 · Map-first 1.6 release
+
+Version 1.6 moves the map, search, directions and saved places to the front and splits guest reviews into photos, place and rating. No schema changes. Website bookmarks stay in the current browser. Route comparisons still require opt-in. Existing permissions, receipt validation and moderation remain in place.
+
+Node 22.16 npm ci, typecheck, 76 web tests and production build passed. Desktop and mobile-width browser checks used a synthetic venue and guest config without submitting. Android Build 10 passed 9 unit tests and two emulator tests. Release lint initially reported four warnings and no errors. iOS Build 13 passed 20 tests and the iPhone 17 simulator guest walkthrough. No physical device tests for this build.
+
+Apple confirmed the 1.6 (13) upload and processing. Do not upload again. App Store 1.5 (12) and Google production 9 (1.5) were still pending review. Confirm queue replacement authorization before withdrawing either. Check the Android signing result, store receipts and production deployment separately.
+
 ## December 22, 2026 · PEEVUE 1.5 release
 
 GitHub main reached b28e765. [Deployment 51087047241](https://github.com/kaitehtao/peevue/actions/runs/51087047241) succeeded. Both production domains served the new finder bundle, map link, privacy notice, three trip guides and sample venue page. Each feed returned 39 venues, 43 reviews, 161 photos, four form sections and the expected Maps configuration. No database migration was needed.

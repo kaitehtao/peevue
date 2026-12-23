@@ -59,6 +59,8 @@ struct Compose: View {
   let success: () -> Void
   @State private var draft: Draft
   @State private var camera = false
+  @State private var step = 1
+  @State private var optionalDetails = false
   @StateObject private var lookup = PhotoLookup()
   @State private var locateAfterCapture = false
   @State private var began = false
@@ -90,12 +92,26 @@ struct Compose: View {
   var body: some View {
     NavigationStack {
       Form {
-        draftControls
-        photos
-        venueFields
+        Section {
+          HStack {
+            if step > 1 { Button("Back") { step -= 1 }.buttonStyle(.borderless) }
+            Spacer()
+            Text("Step \(step) of 3").bold()
+          }
+          ProgressView(value:Double(step),total:3)
+        }
+        if step == 1 {
+          photos
+          Button("Continue to place") { step=2 }.disabled(busy)
+          draftControls
+        } else if step == 2 {
+          venueFields
+          bathroomFields
+          Button("Confirm location") { step=3 }
+        } else {
         reviewFields
-        bathroomFields
-        RoomFields(sections: sections, draft: $draft)
+        Toggle("Optional restroom details",isOn:$optionalDetails)
+        if optionalDetails { RoomFields(sections: sections, draft: $draft) }
         Section {
           DisclosureGroup("Display name and visit date") {
             TextField("Public display name", text: $draft.name)
@@ -144,7 +160,8 @@ struct Compose: View {
               : "Posting with your PEEVUE account. Your display name will be public after approval."
           )
         }
-      }
+        }
+      }.id(step)
       .disabled(sending)
       .scrollDismissesKeyboard(.interactively)
       .scrollContentBackground(.hidden).background(Color.paper)
@@ -455,7 +472,7 @@ struct Compose: View {
             Button {
               draft.rating = number
             } label: {
-              Image(systemName: "toilet.fill").font(.title2).frame(
+              Image(systemName: number <= draft.rating ? "star.fill":"star").font(.title2).frame(
                 maxWidth: .infinity, minHeight: 46
               )
               .background(

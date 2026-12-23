@@ -83,8 +83,14 @@ export function Submission({
     try {const ready=await Promise.all(selected.map(compress));setFiles(old=>[...old,...ready]);}
     catch(e){setError((e as Error).message);}finally{setPhotoBusy(false);}
   }
+  const [step,setStep]=useState(1);
+  function changeStep(next:number) {
+    setStep(next);
+    requestAnimationFrame(()=>document.querySelector<HTMLElement>(".review-dialog")?.scrollTo(0,0));
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if(step<3){if(!photoBusy)changeStep(step+1);return;}
     if (!rating) {
       setError("Choose a cleanliness rating.");
       return;
@@ -152,126 +158,12 @@ export function Submission({
             : "Community submissions are being connected. Please check back soon."}
         </DialogDescription>
         {enabled && (
-          <form className="review-form" onSubmit={submit}>
-            {saved?<div><button type="button" className="secondary" onClick={()=>resume(saved)}>Resume saved draft</button><button type="button" className="secondary" onClick={clear}>Delete saved draft</button></div>:<label><input type="checkbox" checked={auto} onChange={e=>e.target.checked?save(true):clear()}/> Auto-save draft and photos on this device for up to 7 days. Guest drafts are shared on this browser. Passcodes are excluded.</label>}
-            <p className="identity-note">
-              Submitting as <strong>{identity}</strong>.{" "}
-              {identity === "Guest" && (
-                <>
-                  No account required. <a href="/account">Sign in first</a> to
-                  edit and track your submissions.
-                </>
-              )}
-            </p>
-            <label>
-              Property or facility
-              <select
-                value={venueId}
-                onChange={(e) => {setVenueId(e.target.value);setBathroomId("new");setYelpUrl("");}}
-              >
-                <option value="new">Add a new property</option>
-                {venues.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} · {v.address}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {venueId === "new" ? (
-              <><VenueFields value={venue} onChange={setVenue} categories={venues.map(v=>v.type)} />
-              {matches.length>0&&<section className="moderation-card"><h3>Is this your location?</h3>
-              <p>Pick an existing facility to add your visit to its reviews. Check the street and suite.</p>
-              {matches.map(({p})=><button type="button" className="secondary" key={p.id} onClick={()=>{setVenueId(p.id);setBathroomId("new");setYelpUrl("")}}>{p.name} · {p.address}</button>)}
-              </section>}</>
-            ) : (
-              <p>{venues.find((v) => v.id === venueId)?.address}</p>
-            )}
-            <YelpField value={yelpUrl} onChange={setYelpUrl}/>
-            <label>Choose a bathroom<select value={bathroomId} onChange={e=>setBathroomId(e.target.value)}><option value="new">Add another bathroom at this property</option>{(venues.find(v=>v.id===venueId)?.bathrooms || []).map(b=><option key={b.id} value={b.id}>{b.location} · {b.gender}</option>)}</select></label>
-            {bathroomId === "new" && <BathroomFields value={bathroom} onChange={setBathroom}/>}
-            <p>Optional details for this restroom only. Leave unknowns blank. Never include door codes.</p>
-            {roomForm.map(section=><details key={section.title} className="roomInfo">
-              <summary>{section.title}</summary>
-              {section.title==="Restroom hours"&&<p>Use local times. Choose midnight for both for 24 hours. Enter custom days as digits, e.g. 135 for Mon, Wed and Fri.</p>}
-              {section.fields.map(({key,options,limit})=>{
-                if(key.startsWith("Custom")&&facts.Days!=="Custom")return null;
-                const props={value:facts[key]||"",onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLSelectElement>)=>{
-                  const next={...facts,[key]:e.target.value};
-                  if(!next[key])delete next[key];
-                  if(key==="Days")delete next["Custom days (1 Mon to 7 Sun)"];
-                  setFacts(next);
-                }};
-                return <label key={key}>{key}{options.length?<select {...props}><option value="">Unknown</option>{options.map(o=><option key={o}>{o}</option>)}</select>:<input {...props} maxLength={limit} type={key.includes("HH:mm")?"time":key.includes("YYYY")?"date":"text"}/>}</label>
-              })}
-            </details>)}
-            <fieldset>
-              <legend>How clean was it?</legend>
-              <RadioGroup
-                className="rating-options"
-                value={rating}
-                onValueChange={setRating}
-              >
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <label
-                    key={n}
-                    className={
-                      "rating-option " + (rating === String(n) ? "checked" : "")
-                    }
-                  >
-                    <RadioGroupItem
-                      value={String(n)}
-                      aria-label={`${n}: ${ratingLabels[n]}`}
-                    />
-                    <span>{n}</span>
-                    <Toilet size={16} />
-                  </label>
-                ))}
-              </RadioGroup>
-              <p className="rating-help">
-                {rating
-                  ? ratingLabels[Number(rating)]
-                  : "1 · Needs attention — 5 · Spotless"}
-              </p>
-            </fieldset>
-            <div className="form-two">
-              <label>
-                Public display name
-                <input
-                  required
-                  name="name"
-                  minLength={2}
-                  maxLength={50}
-                  defaultValue={identity === "Guest" ? "Guest" : ""} key={identity} placeholder="e.g. Alex"
-                  autoComplete="nickname"
-                />
-              </label>
-              <label>
-                Date visited
-                <input
-                  required
-                  name="visited"
-                  type="date"
-                  min="2000-01-01"
-                  max={todayInVegas()}
-                  value={visited} onChange={e=>date(e.target.value)}
-                />
-              </label>
+          <form className="review-form" onSubmit={submit} noValidate={step===1} onInvalid={e=>{ const group=(e.target as HTMLElement).closest(".pvStep"); if(group?.hasAttribute("hidden"))changeStep(2); }}>
+            <div className="pvSteps">
+              {step>1&&<button className="secondary" type="button" onClick={()=>changeStep(step-1)}>Back</button>}
+              <strong>Step {step} of 3 · {["Photos","Place","Cleanliness"][step-1]}</strong>
             </div>
-            <label>
-              Bathroom passcode <small>(optional)</small>
-              <input name="passcode" type="text" maxLength={40} autoComplete="off" placeholder="e.g. 0123#" aria-describedby="passcode-help"/>
-              <small id="passcode-help" className="photo-rule">Share a bathroom door code if one is needed. It will appear with your review after approval.</small>
-            </label>
-            <label>Facility description and entrance directions (optional)<textarea maxLength={400} value={facilityNote} onChange={e=>describe(e.target.value)} placeholder="Public library · Enter from the plaza and turn left at the information desk."/></label>
-            <label>
-              Your review <small>Optional · leave blank to share your rating only</small>
-              <textarea
-                name="body" value={comment} onChange={e=>write(e.target.value)}
-                maxLength={1500}
-                rows={4}
-                placeholder="Clean floors? Stocked soap? Tell others what to expect."
-              />
-            </label>
+            <div className="pvStep" hidden={step!==1}>
             <div>
               <span className="field-label">
                 Bathroom photos <small>Optional · up to 5</small>
@@ -315,16 +207,140 @@ export function Submission({
                 ))}
               </div>
             </div>
+            {saved?<div><button type="button" className="secondary" onClick={()=>resume(saved)}>Resume saved draft</button><button type="button" className="secondary" onClick={clear}>Delete saved draft</button></div>:<label><input type="checkbox" checked={auto} onChange={e=>e.target.checked?save(true):clear()}/> Auto-save draft and photos on this device for up to 7 days. Guest drafts are shared on this browser. Passcodes are excluded.</label>}
+            <p className="identity-note">
+              Submitting as <strong>{identity}</strong>.{" "}
+              {identity === "Guest" && (
+                <>
+                  No account required. <a href="/account">Sign in first</a> to
+                  edit and track your submissions.
+                </>
+              )}
+            </p>
+            </div>
+            <div className="pvStep" hidden={step!==2}>
+            <label>
+              Property or facility
+              <select
+                value={venueId}
+                onChange={(e) => {setVenueId(e.target.value);setBathroomId("new");setYelpUrl("");}}
+              >
+                <option value="new">Add a new property</option>
+                {venues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} · {v.address}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {venueId === "new" ? (
+              <><VenueFields value={venue} onChange={setVenue} categories={venues.map(v=>v.type)} />
+              {matches.length>0&&<section className="moderation-card"><h3>Is this your location?</h3>
+              <p>Pick an existing facility to add your visit to its reviews. Check the street and suite.</p>
+              {matches.map(({p})=><button type="button" className="secondary" key={p.id} onClick={()=>{setVenueId(p.id);setBathroomId("new");setYelpUrl("")}}>{p.name} · {p.address}</button>)}
+              </section>}</>
+            ) : (
+              <p>{venues.find((v) => v.id === venueId)?.address}</p>
+            )}
+            <YelpField value={yelpUrl} onChange={setYelpUrl}/>
+            <label>Choose a bathroom<select value={bathroomId} onChange={e=>setBathroomId(e.target.value)}><option value="new">Add another bathroom at this property</option>{(venues.find(v=>v.id===venueId)?.bathrooms || []).map(b=><option key={b.id} value={b.id}>{b.location} · {b.gender}</option>)}</select></label>
+            {bathroomId === "new" && <BathroomFields value={bathroom} onChange={setBathroom}/>}
+            <p>Optional details for this restroom only. Leave unknowns blank. Never include door codes.</p>
+            {roomForm.map(section=><details key={section.title} className="roomInfo">
+              <summary>{section.title}</summary>
+              {section.title==="Restroom hours"&&<p>Use local times. Choose midnight for both for 24 hours. Enter custom days as digits, e.g. 135 for Mon, Wed and Fri.</p>}
+              {section.fields.map(({key,options,limit})=>{
+                if(key.startsWith("Custom")&&facts.Days!=="Custom")return null;
+                const props={value:facts[key]||"",onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLSelectElement>)=>{
+                  const next={...facts,[key]:e.target.value};
+                  if(!next[key])delete next[key];
+                  if(key==="Days")delete next["Custom days (1 Mon to 7 Sun)"];
+                  setFacts(next);
+                }};
+                return <label key={key}>{key}{options.length?<select {...props}><option value="">Unknown</option>{options.map(o=><option key={o}>{o}</option>)}</select>:<input {...props} maxLength={limit} type={key.includes("HH:mm")?"time":key.includes("YYYY")?"date":"text"}/>}</label>
+              })}
+            </details>)}
+            </div>
+            <div className="pvStep" hidden={step!==3}>
+            <fieldset>
+              <legend>How clean was it?</legend>
+              <RadioGroup
+                className="rating-options"
+                value={rating}
+                onValueChange={setRating}
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <label
+                    key={n}
+                    className={
+                      "rating-option " + (rating === String(n) ? "checked" : "")
+                    }
+                  >
+                    <RadioGroupItem
+                      value={String(n)}
+                      aria-label={`${n}: ${ratingLabels[n]}`}
+                    />
+                    <span>{n}</span>
+                    <Toilet size={16} />
+                  </label>
+                ))}
+              </RadioGroup>
+              <p className="rating-help">
+                {rating
+                  ? ratingLabels[Number(rating)]
+                  : "1 · Needs attention — 5 · Spotless"}
+              </p>
+            </fieldset>
+            <div className="form-two">
+              <label>
+                Public display name
+                <input
+                  required={step===3}
+                  name="name"
+                  minLength={2}
+                  maxLength={50}
+                  defaultValue={identity === "Guest" ? "Guest" : ""} key={identity} placeholder="e.g. Alex"
+                  autoComplete="nickname"
+                />
+              </label>
+              <label>
+                Date visited
+                <input
+                  required={step===3}
+                  name="visited"
+                  type="date"
+                  min="2000-01-01"
+                  max={todayInVegas()}
+                  value={visited} onChange={e=>date(e.target.value)}
+                />
+              </label>
+            </div>
+            <label>
+              Bathroom passcode <small>(optional)</small>
+              <input name="passcode" type="text" maxLength={40} autoComplete="off" placeholder="e.g. 0123#" aria-describedby="passcode-help"/>
+              <small id="passcode-help" className="photo-rule">Share a bathroom door code if one is needed. It will appear with your review after approval.</small>
+            </label>
+            <label>Facility description and entrance directions (optional)<textarea maxLength={400} value={facilityNote} onChange={e=>describe(e.target.value)} placeholder="Public library · Enter from the plaza and turn left at the information desk."/></label>
+            <label>
+              Your review <small>Optional · leave blank to share your rating only</small>
+              <textarea
+                name="body" value={comment} onChange={e=>write(e.target.value)}
+                maxLength={1500}
+                rows={4}
+                placeholder="Clean floors? Stocked soap? Tell others what to expect."
+              />
+            </label>
             <label className="honeypot" aria-hidden="true">
               Website
               <input name="website" tabIndex={-1} autoComplete="off" />
             </label>
             <label className="consent">
-              <input name="consent" type="checkbox" required />I confirm this is
+              <input name="consent" type="checkbox" required={step===3} />I confirm this is
               my own experience, all photos show empty restrooms with no people or reflections of people, the bathroom address is correct, and my review,
               photos, display name, and venue location may be published after
               moderation.
             </label>
+            </div>
             {error && (
               <p role="alert" className="form-error">
                 {error}
@@ -334,7 +350,7 @@ export function Submission({
               className="primary submit"
               disabled={busy || photoBusy || !identityReady}
             >
-              {busy ? "Submitting…" : "Submit for review"}
+              {step===1?"Continue to place":step===2?"Confirm location":busy?"Submitting…":"Submit for review"}
             </button>
             <p className="form-footnote">
               Photo metadata is removed. Your account email stays private. Guest

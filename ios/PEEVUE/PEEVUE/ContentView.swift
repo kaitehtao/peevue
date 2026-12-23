@@ -80,7 +80,7 @@ struct ContentView: View {
   @State private var composing = false
   @State private var startRoom = ""
   @State private var startVenue = ""
-  @State private var mapMode = false
+  @State private var mapMode = true
   @State private var receipt = false
   @State private var urgent = false
   @State private var showSuggestions = false
@@ -94,6 +94,34 @@ struct ContentView: View {
   @State private var cameraFirst = false
   @Environment(\.scenePhase) private var phase
 
+  private func tab(_ text:String,_ icon:String,_ active:Bool,action:@escaping ()->Void) -> some View {
+    Button(action:action) {
+      VStack(spacing:4) {
+        Image(systemName: icon).font(.title3)
+        Text(text).font(.caption.bold())
+      }.frame(maxWidth:.infinity,minHeight:48)
+        .foregroundStyle(active ? Color.pine : Color.secondary)
+    }
+  }
+  private var filters: some View {
+
+            Menu {
+              ForEach(["Open now","Public access","Free","No purchase","Accessible","Changing table","Family","All-gender","No code"], id: \.self) { item in
+                Toggle(item, isOn: Binding(get: { needs.contains(item) }, set: { yes in
+                  if yes { needs.insert(item) } else { needs.remove(item) }
+                }))
+              }
+              Picker("Minimum cleanliness",selection:$minimum) {
+                Text("Any rating").tag(0)
+                ForEach(2...5,id:\.self) { n in Text("At least \(n)/5").tag(n) }
+              }
+              Button("Clear filters") { needs.removeAll(); minimum = 0; urgent = false }
+            } label: {
+              Image(systemName:"slider.horizontal.3").frame(width:44,height:44)
+                .accessibilityLabel("Filters")
+                .foregroundStyle(needs.isEmpty && minimum==0 ? Color.pine : Color.blue)
+            }
+  }
   var venues: [Venue] {
     let all = feed?.venues ?? []
     guard let here = locator.here else { return all }
@@ -151,19 +179,27 @@ struct ContentView: View {
                 .font(.subheadline.bold()).padding(.horizontal, 15).frame(minHeight: 44).fixedSize(horizontal: false, vertical: true)
                 .background(Color.lime, in: Capsule())
             }.disabled(locator.waiting)
-            Button("Account", systemImage: "person.crop.circle") { settings = true }.labelStyle(
-              .iconOnly
-            ).font(.title).frame(width: 44, height: 44)
-              .overlay(alignment: .topTrailing) {
-                if !inbox.unread.isEmpty {
-                  Text(String(inbox.unread.count)).font(.caption2.bold()).padding(4)
-                    .foregroundStyle(.white).background(Color.red, in: Circle()).allowsHitTesting(
-                      false)
-                }
-              }
+            Menu {
+              Link("I-15 North · LA to Las Vegas", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "north")]))
+              Link("I-15 South · Las Vegas to LA", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "south")]))
+              Link("Las Vegas Valley", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "vegas")]))
+            } label: {
+              Image(systemName:"car.fill").frame(width:44,height:44).accessibilityLabel("Trip guides")
+            }
           }
-          let actions = textSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
-          actions {
+          if !urgent {
+          HStack {
+            Image(systemName: "magnifyingglass")
+            TextField("Search", text: $query)
+              .accessibilityHint("Enter a place or neighborhood")
+              .frame(minHeight: 44)
+              .autocorrectionDisabled().submitLabel(.search)
+            if !query.isEmpty {
+              Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly)
+            }
+            filters
+            Button(mapMode ? "List" : "Map") { mapMode.toggle() }.frame(minWidth:44,minHeight:44)
+          }.padding(.horizontal,12).background(.white,in:RoundedRectangle(cornerRadius:16))
             Button {
               favorites = false
               mapMode = false
@@ -177,33 +213,11 @@ struct ContentView: View {
                 .font(.headline)
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .frame(maxWidth: .infinity, minHeight: 40)
             }
             .buttonStyle(.borderedProminent)
             .tint(Color.pine)
             .disabled(locator.waiting)
-            Menu {
-              ForEach(["Open now","Public access","Free","No purchase","Accessible","Changing table","Family","All-gender","No code"], id: \.self) { item in
-                Toggle(item, isOn: Binding(get: { needs.contains(item) }, set: { yes in
-                  if yes { needs.insert(item) } else { needs.remove(item) }
-                }))
-              }
-              Picker("Minimum cleanliness",selection:$minimum) {
-                Text("Any rating").tag(0)
-                ForEach(2...5,id:\.self) { n in Text("At least \(n)/5").tag(n) }
-              }
-              Button("Clear filters") { needs.removeAll(); minimum = 0; urgent = false }
-              Link("Badges and city leaders",destination: API.site.appending(path:"account"))
-            } label: { Label("Filters (\(needs.count + (minimum > 0 ? 1 : 0)))", systemImage:"slider.horizontal.3").fixedSize(horizontal: false, vertical: true) }
-          }
-          if !urgent {
-            Menu {
-              Link("I-15 North · LA to Las Vegas", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "north")]))
-              Link("I-15 South · Las Vegas to LA", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "south")]))
-              Link("Las Vegas Valley", destination: API.site.appending(queryItems: [URLQueryItem(name: "trip", value: "vegas")]))
-            } label: {
-              Label("I-15 & Las Vegas guide", systemImage: "car.fill").fixedSize(horizontal: false, vertical: true)
-            }
           }
           if urgent {
             HStack {
@@ -213,40 +227,8 @@ struct ContentView: View {
                 Toggle("Share origin and stops with Apple Maps for route times", isOn:$routing)
               }
               Text(routeLabel(key, activePlan)).font(.caption)
-              Button("Exit") { urgent = false }
-            }
-          }
-          HStack {
-            Image(systemName: "magnifyingglass")
-            TextField("Search", text: $query)
-              .accessibilityHint("Enter a place or neighborhood")
-              .frame(minHeight: 44)
-              .autocorrectionDisabled().submitLabel(.search)
-            if !query.isEmpty {
-              Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly)
-            }
-          }.padding(.horizontal, 14).padding(.vertical, 4).background(.white, in: RoundedRectangle(cornerRadius: 16))
-          HStack {
-            Text(favorites ? "Saved" : locator.here == nil ? "Explore" : "Nearest").font(
-              .title2.bold()).fixedSize(horizontal: false, vertical: true)
-            if feed != nil {
-              Text("\(places.count)").font(.subheadline.bold()).foregroundStyle(
-                Color.pine.opacity(0.82))
-            }
-            Spacer()
-            Button {
-              favorites.toggle()
-            } label: {
-              Label(
-                favorites ? "Show all" : "Favorites",
-                systemImage: favorites ? "heart.fill" : "heart"
-              ).labelStyle(.iconOnly).font(.title3).frame(width: 44, height: 44)
-            }
-            Button {
-              mapMode.toggle()
-            } label: {
-              Label(mapMode ? "List" : "Map", systemImage: mapMode ? "list.bullet" : "map").font(
-                .headline).fixedSize()
+              filters
+              Button("Exit") { urgent = false; mapMode = true }
             }
           }
         }.padding(.horizontal, 20).padding(.bottom, 12).padding(.top, 8)
@@ -283,29 +265,36 @@ struct ContentView: View {
                   Button {
                     preview = venue.id
                   } label: {
-                    Text(venue.status.symbol).bold().frame(width:36,height:36)
-                      .background(venue.status.kind == "closed" ? Color.red : venue.status.kind == "available" ? Color.pine : venue.status.kind == "restricted" ? Color.orange : Color.gray, in: Circle())
+                    Text(venue.status.kind == "closed" || venue.status.kind == "restricted" ? venue.status.symbol : String(format:"★ %.1f",venue.score)).font(.caption.bold()).frame(minWidth:44,minHeight:36)
+                      .background(venue.status.kind == "closed" ? Color.red : venue.status.kind == "available" ? Color.pine : venue.status.kind == "restricted" ? Color.orange : Color.pine, in: Capsule())
                       .foregroundStyle(.white).accessibilityLabel(venue.name + ", " + venue.status.label)
                   }
                 }
               }
             }
-          }.id(places.map(\.id)).overlay(alignment:.bottom) {
-            if let venue = places.first(where: { $0.id == preview }) {
-              HStack {
-                Button { selected = venue } label: {
-                  VenueRow(venue:venue,here:locator.here,cover:personal.cover(for:venue,in:feed?.reviews ?? []))
+          }.id(places.map(\.id))
+          if let venue = places.first(where: { $0.id == preview }) ?? places.first(where: { $0.position != nil }) {
+            VStack(spacing:8) {
+              Button { selected = venue } label: {
+                HStack {
+                  Photo(path: personal.cover(for:venue,in:feed?.reviews ?? []))
+                    .frame(width:72,height:72).clipShape(RoundedRectangle(cornerRadius:14))
+                  VStack(alignment:.leading,spacing:5) {
+                    HStack { Text(venue.name).font(.headline).lineLimit(2); Spacer()
+                      Text("★ \(venue.score,specifier:"%.1f")").bold() }
+                    Text(venue.status.label + " · " + venue.access).font(.caption).lineLimit(2)
+                  }
                 }
-                Button("Close") { preview = nil }
-              }.padding(8).background(.regularMaterial)
-            }
-          }.overlay(alignment: .top) {
-            if !places.contains(where: { $0.position != nil }) {
-              Text("No map pins for these places").padding().background(.regularMaterial)
-            } else {
-              Text("✓ Today   ! Check access   × Unavailable   ? Unknown").font(.caption).padding(6).background(.regularMaterial)
-            }
-          }
+              }.buttonStyle(.plain)
+              HStack {
+                FinderLink(venue:venue,walk:walk,seconds:nil)
+                Button { personal.toggle(venue.id) } label: {
+                  Image(systemName:personal.saved.contains(venue.id) ? "bookmark.fill":"bookmark")
+                    .frame(width:44,height:44)
+                }.accessibilityLabel(personal.saved.contains(venue.id) ? "Remove saved place":"Save place")
+              }
+            }.padding(.horizontal,18).padding(.vertical,10).background(.white)
+          } else { Button("No pins available · Show list") { mapMode=false } }
         } else {
           ScrollView {
             LazyVStack(spacing: 14) {
@@ -327,27 +316,14 @@ struct ContentView: View {
             }.padding(.horizontal, 18).padding(.bottom, 14)
           }.refreshable { await refresh() }.scrollDismissesKeyboard(.immediately)
         }
-        if feed?.contributionsEnabled == true {
-          let postActions = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
-          postActions {
-            Button {
-              compose(camera: true)
-            } label: {
-              ActionLabel("Take a photo", icon: "camera.fill").font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 54).background(Color.pine, in: Capsule())
-                .foregroundStyle(.white)
-            }
-            Button {
-              compose()
-            } label: {
-              ActionLabel("Review", icon: "square.and.pencil").font(.headline).padding(
-                .horizontal, 18
-              ).frame(minHeight: 54).background(Color.lime, in: Capsule())
-            }
-          }.padding(.horizontal, 18).padding(.vertical, 10)
-        } else if feed != nil {
-          Text("Submissions are paused").padding()
-        }
+        Divider()
+        HStack(spacing:0) {
+          tab("Explore","safari",!favorites) { favorites=false; urgent=false; query=""; mapMode=true }
+          tab("Saved","bookmark",favorites) { favorites=true; urgent=false; query=""; mapMode=false }
+          if feed?.contributionsEnabled == true { tab("Review","plus.circle",false) { compose() } }
+          tab("Profile","person.crop.circle",false) { settings=true }
+            .badge(inbox.unread.count)
+        }.padding(.vertical,6).background(.white)
       }
       .background(Color.paper.ignoresSafeArea())
       .navigationDestination(item: $selected) { venue in

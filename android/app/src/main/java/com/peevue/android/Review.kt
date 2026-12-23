@@ -1,5 +1,7 @@
 package com.peevue.android
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -192,13 +194,22 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
         }
     }
     val rooms = v?.rows("bathrooms").orEmpty()
-    Page {
+    var step by remember(d) { mutableIntStateOf(1) }
+    var more by remember(d) { mutableStateOf(false) }
+    key(step) { Page {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            if(step>1) TextButton({step--}) { Text("Back") }
+            Text("Step $step of 3", fontWeight=FontWeight.Bold)
+        }
+        LinearProgressIndicator(progress={step/3f},modifier=Modifier.fillMaxWidth())
+        if(step==1) {
         if(saved) {
             TextButton({runCatching { d.restore(file);saved=false }.onFailure { store.notice="Saved draft unavailable." }}) {Text("Resume saved review")}
             TextButton({file.delete();saved=false}){Text("Delete saved draft")}
         } else {
             FilterChip(d.autosave,{d.autosave=!d.autosave;if(!d.autosave) file.delete()},{Text("Auto-save this draft on device")})
             Hint("Includes photos. Guest drafts are shared on this device. Available for up to 7 days.")
+        }
         }
         val locate =
             locationAction(store) { fix ->
@@ -210,6 +221,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 if (best == null)
                     store.notice = "No close match. Select a place or enter it manually."
             }
+        if(step==1) {
         Panel {
             Heading("Photos · ${d.images.size} of 5")
             Photos(
@@ -235,6 +247,8 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 "Empty restrooms only. Check mirrors. No people or private information. Camera can suggest a place with your permission."
             )
         }
+        Action(if(d.images.isEmpty())"Continue without photos" else "Continue to place"){ step=2 }
+        } else if(step==2) {
         Panel {
             Heading("Place")
             if (d.blank) TextButton(locate) { Text("Find nearby facilities") }
@@ -304,32 +318,6 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
             }
         }
         Panel {
-            Rating(d.rating) { d.rating = it }
-            listOf(
-                    "Well stocked",
-                    "Easy to find",
-                    "No soap",
-                    "Long line",
-                    "No paper",
-                    "Needs cleaning",
-                )
-                .chunked(2)
-                .forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        pair.forEach { tag ->
-                            FilterChip(
-                                tag in d.tags,
-                                { d.tags = if (tag in d.tags) d.tags - tag else d.tags + tag },
-                                { Text(tag) },
-                                Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            Field("Facility description and entrance directions (optional)", d.facilityNote, 3) { d.facilityNote = it }
-            Field("Optional comment", d.notes, 5) { d.notes = it }
-        }
-        Panel {
             Heading("Bathroom")
             val labels = roomLabels(rooms)
             if (rooms.isNotEmpty())
@@ -360,7 +348,36 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 }
             }
         }
-        RoomFields(store.feed.rows("roomForm"),d)
+        Action("Confirm location"){step=3}
+        } else {
+        Panel {
+            Rating(d.rating) { d.rating = it }
+            listOf(
+                    "Well stocked",
+                    "Easy to find",
+                    "No soap",
+                    "Long line",
+                    "No paper",
+                    "Needs cleaning",
+                )
+                .chunked(2)
+                .forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        pair.forEach { tag ->
+                            FilterChip(
+                                tag in d.tags,
+                                { d.tags = if (tag in d.tags) d.tags - tag else d.tags + tag },
+                                { Text(tag) },
+                                Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            Field("Facility description and entrance directions (optional)", d.facilityNote, 3) { d.facilityNote = it }
+            Field("Optional comment", d.notes, 5) { d.notes = it }
+        }
+        TextButton({more=!more}){Text(if(more)"Hide optional details" else "Add optional details")}
+        if(more) RoomFields(store.feed.rows("roomForm"),d)
         Panel {
             Field("Public display name", d.name) { d.name = it }
             TextButton({
@@ -414,7 +431,7 @@ fun ComposeReview(store: Store, d: Draft, done: () -> Unit) {
                 }
             }
         }
-    }
+    } } }
 }
 
 fun draftFile(context: android.content.Context, user:String?):java.io.File {

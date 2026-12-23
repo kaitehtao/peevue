@@ -8,12 +8,11 @@ import { RoomSummary } from "./room-summary";
 import { PhotoGallery } from "@/components/community/photo-gallery";
 import { useEffect, useState } from "react";
 import {
-  Search,
+  Search, Bookmark, Compass, Route, Plus, UserRound, SlidersHorizontal, Navigation, Star,
   ArrowUpRight,
   Toilet,
   PenLine,
   Accessibility,
-  Camera,
   Check,
   X,
 } from "lucide-react";
@@ -23,16 +22,34 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Header, Footer } from "@/components/community/header";
+import { Footer } from "@/components/community/header";
 import { ReviewMap } from "@/components/community/review-map";
 import { Submission } from "@/components/community/submission";
 import {
-  neighborhoods,
   categoryOptions,
   type Venue,
   type Review,
 } from "@/lib/community";
+function directions(v:Venue){
+  return "https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(v.latitude+","+v.longitude);
+}
 export default function Home() {
+  const [saved,setSaved]=useState<string[]>([]);
+  const [onlySaved,setOnlySaved]=useState(false);
+  const [filters,setFilters]=useState(false);
+  const [trips,setTrips]=useState(false);
+  useEffect(()=>{
+    setTrips(new URLSearchParams(location.search).has("trip")||location.hash==="#trip-guide");
+    try {
+      const ids:unknown=JSON.parse(localStorage.getItem("peevue.saved")||"[]");
+      if(Array.isArray(ids))setSaved(ids.filter(id=>typeof id==="string"));
+    } catch { /* Private browsing may disable device storage. */ }
+  },[]);
+  function bookmark(id:string){
+    const next=saved.includes(id)?saved.filter(item=>item!==id):[...saved,id];
+    setSaved(next);
+    try {localStorage.setItem("peevue.saved",JSON.stringify(next))} catch { /* session only */ }
+  }
   const [today,reports]=useState<Record<string,TodayReport>>({});
   const [order,setOrder]=useState("Newest");
   const [guestReceipt,setGuestReceipt] = useState(false);
@@ -102,7 +119,7 @@ export default function Home() {
         (v.name + " " + v.area + " " + v.address + " " + v.type+" "+(v.facility?.description||"")+" "+(v.facility?.city||""))
           .toLowerCase()
           .includes(query.toLowerCase()) &&
-        (area === "All neighborhoods" || v.area === area) &&
+        (!onlySaved || saved.includes(v.id)) && (area === "All neighborhoods" || v.area === area) &&
         (type === "All places" || v.type.toLowerCase() === type.toLowerCase()) &&
         (!accessible || v.tags.includes("Accessible")) &&
         (!publicOnly || v.access === "Public access"),
@@ -119,33 +136,18 @@ export default function Home() {
   }
   return (
     <TodayProvider reports={today}>
-      <Header />
-      <main>
-        <section className="intro">
-          <div>
-            <span className="eyebrow">
-              <img
-                className="location-pin"
-                src="/peevue-toilet-pin.png"
-                alt=""
-                width={22}
-                height={22}
-              />{" "}
-              COMMUNITY RESTROOM GUIDE
-            </span>
-            <h1>
-              Good times. <span>Great bathrooms.</span>
-            </h1>
-            <p>Explore restrooms at parks, libraries, shops, transit stations, restaurants and more. Check access, photos and recent visits.</p>
-            <a className="inline-link" href="/las-vegas-bathrooms">Explore the Las Vegas bathroom directory</a>
-          </div>
-          <button className="primary" onClick={() => start()}>
-            <PenLine size={17} />
-            Write a review
-          </button>
-        </section>
-        <Finder token={webMapToken} refresh={()=>load(true)} venues={venues} open={(v,id)=>{setSelectedBathroom(id||"all");setDetail(v)}}/>
-        <TripGuide venues={venues} status={loading?"Loading reviews…":loadError} open={v=>{setSelectedBathroom("all");setDetail(v)}} review={()=>start()}/>
+      <header className="pvTop">
+        <a className="brand" href="/"><img className="brand-mark" src="/peevue-seat-p.png" alt=""/>peevue.</a>
+        <nav>
+          <button aria-pressed={!onlySaved&&!trips} onClick={()=>{setOnlySaved(false);setTrips(false);setQuery("");}}><Compass/>Explore</button>
+          <button aria-pressed={onlySaved} onClick={()=>{setOnlySaved(!onlySaved);setTrips(false)}}><Bookmark/>Saved</button>
+          <button aria-expanded={trips} onClick={()=>{setTrips(!trips);setOnlySaved(false)}}><Route/>Trip guides</button>
+        </nav>
+        <button className="primary" onClick={()=>start()}><Plus/>Add review</button>
+        <a href="/account" aria-label="Profile"><UserRound/></a>
+      </header>
+      <main className="pvExplore">
+        <section className="pvResults">
         <form
           className="searchbar"
           onSubmit={(e) => {
@@ -158,7 +160,7 @@ export default function Home() {
           <Search size={22} />
           <input
             aria-label="Search bathrooms"
-            placeholder="Search facilities, parks, addresses or neighborhoods"
+            placeholder="Search places or neighborhoods"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -172,18 +174,12 @@ export default function Home() {
               <X size={16} />
             </button>
           )}
-          <span className="search-location">
-            <img
-              className="location-pin"
-              src="/peevue-toilet-pin.png"
-              alt=""
-              width={26}
-              height={26}
-            />
-            All locations
-          </span>
-          <button className="primary">Explore</button>
+          <button type="button" aria-label="Filters" aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal/></button>
         </form>
+        <Finder token={webMapToken} refresh={()=>load(true)} venues={venues} open={(v,id)=>{setSelectedBathroom(id||"all");setDetail(v)}}/>
+        {trips && <div className="pvTrips">
+        <TripGuide venues={venues} status={loading?"Loading reviews…":loadError} open={v=>{setSelectedBathroom("all");setDetail(v)}} review={()=>start()}/>
+        </div>}
         {success && (
           <div role="status" className="success">
             <Check size={19} />
@@ -194,12 +190,11 @@ export default function Home() {
             </button>
           </div>
         )}
-        <section className="workspace" id="explore">
+        <section id="explore">
           <div>
             <div className="section-heading">
               <div>
-                <h2>A better bathroom break.</h2>
-                <p>Real experiences. Cleanliness comes first.</p>
+                <h1>{onlySaved?"Saved places":"Explore restrooms"}</h1>
               </div>
               <select
                 className="sort-select"
@@ -212,7 +207,7 @@ export default function Home() {
                 <option value="name">Name A–Z</option>
               </select>
             </div>
-            <div className="chips">
+            {filters && <div className="pvFilters"><div className="chips">
               {["All places", ...categoryOptions(venues.map(v=>v.type))].map((t) => (
                 <button
                   key={t}
@@ -246,6 +241,7 @@ export default function Home() {
               </button>
               <span aria-live="polite">{filtered.length} places</span>
             </div>
+            </div>}
             {loadError && (
               <div className="load-error" role="alert">
                 {loadError}
@@ -257,68 +253,31 @@ export default function Home() {
             ) : (
               !loadError && (
                 <>
-                  <ReviewMap venues={filtered} onSelect={v=>{setDetail(v);setSelectedBathroom("all");}}/>
-                  <div className="cards">
-                    {filtered.map((v) => (
-                      <button
-                        className="venue-card"
-                        key={v.id}
-                        onClick={() => {setDetail(v);setSelectedBathroom("all");}}
-                        aria-label={`View ${v.name}, cleanliness ${v.score.toFixed(1)} out of 5`}
-                      >
-                        <div className="venue-visual">
-                          {v.photos[0] ? (
-                            <img
-                              src={v.photos[0]}
-                              alt={"Community bathroom photo at " + v.name}
-                            />
-                          ) : (
-                            <div className="no-photo">
-                              <Camera size={32} />
-                              <span>First photo welcome</span>
-                            </div>
-                          )}
-                          <span className="score">
-                            <Toilet size={14} />
-                            {v.score.toFixed(1)}
-                            <small>/ 5</small>
-                          </span>
-                        </div>
-                        <div className="venue-body">
-                          <div className="venue-title">
-                            <h3>{v.name}</h3>
-                            <ArrowUpRight size={18} />
-                          </div>
-                          <p>
-                            {v.type} · {v.area}
-                          </p>
-                          <p>{v.address}</p>
-                          <div className="tags">
-                            {v.tags.map((t) => (
-                              <span key={t}>{t}</span>
-                            ))}
-                          </div>
-                          <TodayBadge id={v.id}/>
-                          <div className="card-footer">
-                            <span>
-                              {v.bathrooms.length} bathrooms · {v.count} {v.count === 1 ? "review" : "reviews"}
-                            </span>
-                            <span>{v.access}</span>
-                          </div>
-                        </div>
+                  <div className="pvCards">
+                    {filtered.map((v,index)=><article key={v.id}>
+                      <button className="pvOpen" onClick={()=>{setDetail(v);setSelectedBathroom("all")}}>
+                        {index===0 && v.photos[0] && <img src={v.photos[0]} alt={"Bathroom at "+v.name}/>}
+                        <span className="pvName">{v.name}<b><Star size={16}/>{v.score.toFixed(1)}</b></span>
+                        <span>{v.area} · {v.access}</span>
+                        <span>{v.address}</span>
+                        <TodayBadge id={v.id}/>
                       </button>
-                    ))}
+                      <div className="pvActions">
+                        {v.latitude!==null && v.longitude!==null && <a href={directions(v)} target="_blank" rel="noopener noreferrer"><Navigation size={17}/>Get directions</a>}
+                        <button aria-label={"Save "+v.name} aria-pressed={saved.includes(v.id)} onClick={()=>bookmark(v.id)}><Bookmark size={19} fill={saved.includes(v.id)?"currentColor":"none"}/></button>
+                      </div>
+                    </article>)}
                   </div>
                   {!filtered.length && (
                     <div className="empty">
                       <Toilet size={38} />
                       <h3>
-                        {venues.length
+                        {onlySaved?"No saved matches":venues.length
                           ? "No bathrooms match yet."
                           : "Be the first to put a bathroom on the map."}
                       </h3>
                       <p>
-                        {venues.length
+                        {onlySaved?"Return to Explore and tap a bookmark to save a place on this browser.":venues.length
                           ? "Try fewer filters or add a bathroom you visited."
                           : enabled
                             ? "Our Las Vegas community starts with your real experiences. Add a review and photos; we’ll check them before publishing."
@@ -333,66 +292,13 @@ export default function Home() {
               )
             )}
           </div>
-          <aside>
-            <div className="guide">
-              <span className="eyebrow">THE LOCAL GUIDE</span>
-              <h2>
-                Find your
-                <br />
-                clean corner.
-              </h2>
-              <div className="guide-pin">
-                <img
-                  src="/peevue-toilet-pin.png"
-                  width={70}
-                  height={85}
-                  alt="Bathroom location pin"
-                />
-                <p>
-                  Las Vegas first.
-                  <br />
-                  Your neighborhood next.
-                </p>
-              </div>
-              <div className="neighborhoods">
-                {["All neighborhoods", ...neighborhoods].map((a) => (
-                  <button
-                    key={a}
-                    className={area === a ? "area-selected" : ""}
-                    aria-pressed={area === a}
-                    onClick={() => setArea(a)}
-                  >
-                    {a}
-                    {area === a ? (
-                      <Check size={16} />
-                    ) : (
-                      <ArrowUpRight size={16} />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="community" id="community">
-              <span className="small-logo">
-                <img src="/peevue-seat-p.png" alt="" width={34} height={34} />
-              </span>
-              <h3>
-                Your review.
-                <br />
-                Someone’s relief.
-              </h3>
-              <p>
-                Clean counters? Stocked soap? Share the details that make a
-                difference. An account is optional.
-              </p>
-              <button className="text-button" onClick={() => start()}>
-                Share your experience <ArrowUpRight size={16} />
-              </button>
-            </div>
-          </aside>
         </section>
-      <Community/>
+        </section>
+        <div className="pvMap">
+                  <ReviewMap venues={filtered} onSelect={v=>{setDetail(v);setSelectedBathroom("all");}}/>
+        </div>
       </main>
+      <Community/>
       <Footer />
       <Dialog
         open={!!detail}
@@ -411,6 +317,7 @@ export default function Home() {
               <p>{detail.address}</p>
               <a className="inline-link" href={"/bathrooms/"+detail.id}>Open permanent bathroom review page</a>
               {detail.yelpUrl && <a className="text-button" href={detail.yelpUrl} target="_blank" rel="noopener noreferrer">View this property on Yelp <ArrowUpRight size={16}/></a>}
+              {detail.latitude !== null && detail.longitude !== null && <a className="primary" href={directions(detail)} target="_blank" rel="noopener noreferrer">Get directions</a>}
               {detail.latitude !== null && (
                 <a
                   className="text-button"

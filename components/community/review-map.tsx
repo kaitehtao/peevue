@@ -41,7 +41,7 @@ export function ReviewMap({venues,onSelect,finder=false}:{venues:Venue[];finder?
    const {kind,label} = finderStatus(venue.facility, venue.access, today[venue.id]);
    const title = venue.name+" · "+label+" · "+venue.access;
    const tooltip=document.createElement("span");tooltip.textContent=title;
-   const icon=L.divIcon({className:"pvPin "+kind,html:marks[kind],iconSize:[44,44],iconAnchor:[22,22]});
+   const icon=L.divIcon({className:"pvPin "+kind,html:finder || kind==="closed" || kind==="restricted" ? marks[kind] : "★ "+venue.score.toFixed(1),iconSize:[44,44],iconAnchor:[22,22]});
    const pin=L.marker([venue.latitude!,venue.longitude!],{icon,title,keyboard:true}).bindTooltip(tooltip).on("click",()=>show(venue.id)).addTo(layer);
    const element=pin.getElement();
    element?.setAttribute("aria-label",title+" · Preview");
@@ -64,10 +64,11 @@ export function ReviewMap({venues,onSelect,finder=false}:{venues:Venue[];finder?
   instance.fitBounds(L.latLngBounds(located.map(v=>[v.latitude!,v.longitude!] as [number,number])),{padding:[40,40],maxZoom:15});
  }
  return <section className="review-map-section" aria-label="Map of reviewed bathrooms">
+  <details className="pvLegend"><summary>Map key</summary>
   <div className="section-heading"><h3>Bathrooms on the map</h3><span>{located.length} {located.length===1?"location":"locations"}</span></div>
-  <p>Tap a pin to preview a location. ✓ Reported available today · ! Check access · × Closed or unavailable · ? Unverified. Address pins show approximate property or plaza locations, not individual bathroom entrances.</p>
-  <button type="button" className="filter" disabled={!ready || !located.length} onClick={fitPins}>Fit map to all matching pins</button>
-  {!finder && <p className="photo-rule">The map follows the area, category, and search filters above. Choose “Show all locations” to include every reviewed property, or “Outside Las Vegas” to see stops beyond the valley.</p>}
+  <p>Tap a pin to preview a location. ★ Cleanliness · ✓ Reported available today · ! Check access · × Closed or unavailable · ? Unverified. Address pins show approximate property or plaza locations, not individual bathroom entrances.</p>
+  </details>
+  <button type="button" className="filter" disabled={!ready || !located.length} onClick={fitPins}>Fit pins</button>
   <div ref={container} className="review-map" aria-label="Interactive bathroom review map"/>
   <div role="status" aria-atomic="true">{selected && <div className="pvPreview">
     {selected.photos[0] && <img src={selected.photos[0]} alt="" width={82} height={82}/>}

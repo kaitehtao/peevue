@@ -23,7 +23,7 @@ class GuestFlowTest {
 
     @Test
     fun openAccountAsGuest() {
-        ui.onNodeWithContentDescription("Account and messages").performClick()
+        ui.onNodeWithText("Profile").performClick()
         ui.onNodeWithText("Welcome to PEEVUE").assertIsDisplayed()
         ui.onNodeWithText("Sign in").assertIsNotEnabled()
         preview("account")
@@ -59,6 +59,8 @@ class GuestFlowTest {
         ui.onNodeWithText("Review").performClick()
         ui.onNodeWithText("Camera").assertExists()
         preview("review")
+        ui.onNodeWithText("Continue without photos").performScrollTo().performClick()
+        ui.onNodeWithText("Confirm location").performScrollTo().performClick()
         ui.onNodeWithText("4").performScrollTo().performClick()
         ui.onNodeWithText("Cleanliness: 4/5").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("I agree to these community rules.").performScrollTo().performClick()
@@ -69,6 +71,6 @@ class GuestFlowTest {
         ui.onNodeWithText("Cleanliness: 4/5").assertExists()
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithText("Discard").performClick()
-        ui.onNodeWithText("Take a photo").assertIsDisplayed()
+        ui.onNodeWithText("Review").assertIsDisplayed()
     }
 }
