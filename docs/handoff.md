@@ -8,6 +8,10 @@ For a new checkout, run `git clone https://github.com/kaitehtao/peevue.git`. For
 
 Before switching computers, push the intended commits and confirm the remote branch matches the local commit. Keep unfinished changes off main. Use the latest branch history and Actions results to check what has actually shipped.
 
+## December 23, 2026 · iOS 1.6 public release and TestFlight
+
+App Store Connect showed 1.6 (13) Ready for Distribution and Apple's US lookup returned [PEEVUE 1.6](https://apps.apple.com/us/app/peevue/id6846604238). Apple declined the external TestFlight submission because beta review for this version and earlier versions is closed. Automatic notification was checked but no new build was added to the three-tester PEEVUE Private Beta group. Build 12 showed Testing. Do not retry 13. External beta testing requires a newer version and build. Google status was not rechecked in this step.
+
 ## December 22, 2026 · Map-first 1.6 release
 
 Version 1.6 moves the map, search, directions and saved places to the front and splits guest reviews into photos, place and rating. No schema changes. Website bookmarks stay in the current browser. Route comparisons still require opt-in. Existing permissions, receipt validation and moderation remain in place.
