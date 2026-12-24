@@ -10,7 +10,7 @@ Before switching computers, push the intended commits and confirm the remote bra
 
 ## December 23, 2026 · iOS 1.6 public release and TestFlight
 
-App Store Connect showed 1.6 (13) Ready for Distribution and Apple's US lookup returned [PEEVUE 1.6](https://apps.apple.com/us/app/peevue/id6846604238). Apple declined the external TestFlight submission because beta review for this version and earlier versions is closed. Automatic notification was checked but no new build was added to the three-tester PEEVUE Private Beta group. Build 12 showed Testing. Do not retry 13. External beta testing requires a newer version and build. Google status was not rechecked in this step.
+App Store Connect showed 1.6 (13) Ready for Distribution and Apple's US lookup returned [PEEVUE 1.6](https://apps.apple.com/us/app/peevue/id6846604238). Apple declined the external TestFlight submission because beta review for this version and earlier versions is closed. Automatic notification was checked but no new build was added to the three-tester PEEVUE Private Beta group. Build 12 showed Testing. Do not retry 13. External beta testing requires a newer version and build. Google Play Console subsequently confirmed that [Android 1.6 Build 10](https://play.google.com/store/apps/details?id=com.peevue.android) is the active production release and marked it Available on Google Play. Both platforms now have public 1.6 releases.
 
 ## December 22, 2026 · Map-first 1.6 release
 
